@@ -33,7 +33,7 @@ jobs:
 
       - name: build
         env:
-          OUTPACE_HOST: ${{ vars.OUTPACE_HOST || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+          OUTPACE_HOST: ${{ vars.OUTPACE_HOST || 'https://outpace.rip' }}
         run: python build.py --host "$OUTPACE_HOST"
 
       - uses: actions/upload-pages-artifact@v3

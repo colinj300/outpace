@@ -1,5 +1,7 @@
 # outpace-site
 
+**Intended address: https://outpace.rip**
+
 Stats scrapbook for Outpace. Static site, generated from local JSON, deployed to
 GitHub Pages.
 

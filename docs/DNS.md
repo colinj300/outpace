@@ -1,5 +1,10 @@
 # Putting this on a domain
 
+> **This site is `outpace.rip`.** The account is Porkbun, the canonical form is
+> the apex, and `www` CNAMEs to `colinj300.github.io` so it redirects in.
+> Nothing else needs a record.
+
+
 Order matters: GitHub has to know the domain before DNS moves, or you get a
 certificate warning and a redirect loop.
 

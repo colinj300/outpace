@@ -1535,3 +1535,26 @@ figure { margin: 0; }
 @media print {
   .progress, .totop { display: none; }
 }
+
+
+/* --------------------------------------------------------- demo banner -- */
+
+.demobar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-5);
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--accent-edge);
+  border-radius: 100px;
+  background: var(--accent-wash);
+  font-size: var(--t-2);
+  color: var(--ink-2);
+  width: fit-content;
+}
+.demobar a { color: var(--accent); font-weight: 600; }
+
+
+/* single-column forms (signup, sign in, pairing, settings) */
+.formstack { grid-template-columns: 1fr; max-width: 520px; }
+.formstack .hint { margin-top: calc(var(--s-1) * -1); }

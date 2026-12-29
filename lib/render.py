@@ -297,7 +297,9 @@ def layout(profile, title, body, *, page_id="", description="", auto_note="", og
   <nav class="nav" aria-label="Main">{''.join(nav)}</nav>
   <span class="topbar__handle">@{esc(handle)}</span>
 </header>
-<main id="main">{body}</main>
+<main id="main">
+<div class="demobar">Demo profile — <a href="/join">make your own</a> and pair the overlay.</div>
+{body}</main>
 <footer class="footer">
   <p>Built from <a href="about.html">a local backup file</a>. No trackers, no analytics.</p>
   <p class="footer__meta">{esc(auto_note)}</p>

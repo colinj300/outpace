@@ -19,6 +19,26 @@ game or the tracker.
 No server, no database, no runtime. That is deliberate: it means the only
 running costs are a domain and the free plan.
 
+## Accounts and the overlay
+
+`functions/` is the backend: signup, sign-in, device pairing, run intake and the
+per-user pages. It runs on Cloudflare Pages Functions with D1 (SQLite) and needs
+no server of its own.
+
+Pairing is a six-character code: the overlay shows it, you type it at
+`/pair` while signed in, and the overlay receives a device token. From then on
+the app appends finished runs to `tracker/publish-queue.jsonl` and the tracker's
+publish thread posts them. The app never opens a socket.
+
+Local backend:
+
+    npm i -g wrangler
+    wrangler d1 execute outpace --local --file=schema.sql --persist-to .wrangler/state
+    wrangler pages dev site --port 8788 --persist-to .wrangler/state
+    python tools/test_api.py
+
+Live deployment, including moving the domain off GitHub Pages: `docs/DEPLOY.md`.
+
 ## Publish runs from the app
 
 Outpace writes `outpace-backup.txt` next to itself (Settings, Data, Export

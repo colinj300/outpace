@@ -50,6 +50,12 @@ EMPTY_PROFILE = {
     "pinned": {},
 }
 
+# Paths served by Workers Functions rather than files.
+FUNCTION_ROUTES = {
+    "", "/", "/join", "/login", "/logout", "/pair", "/settings", "/feed",
+    "/api/runs", "/api/me", "/api/devices",
+}
+
 SLUG = re.compile(r"[^A-Za-z0-9_-]+")
 
 
@@ -171,6 +177,10 @@ def check_links(out: Path) -> list:
         text = file.read_text(encoding="utf-8", errors="replace")
         for ref in pattern.findall(text):
             if ref.startswith(("http://", "https://", "mailto:", "data:", "//")):
+                continue
+            route = ref.split("?")[0].rstrip("/")
+            if route in FUNCTION_ROUTES or route.startswith(("/u/", "/r/", "/api/")):
+                continue
                 continue
             target = (file.parent / ref.split("?", 1)[0]).resolve()
             if not target.exists():

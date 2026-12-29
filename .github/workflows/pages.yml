@@ -5,18 +5,20 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      OUTPACE_HOST: ${{ vars.OUTPACE_HOST || 'https://outpace.rip' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -25,27 +27,25 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: install
-        run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt
 
       - name: test
         run: python -m pytest -q
 
       - name: build
-        env:
-          OUTPACE_HOST: ${{ vars.OUTPACE_HOST || 'https://outpace.rip' }}
         run: python build.py --host "$OUTPACE_HOST"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/setup-node@v4
         with:
-          path: site
+          node-version: 22
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: publish to Cloudflare Pages
+        if: ${{ env.CF_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy site --project-name outpace
+
+      - name: note missing secrets
+        if: ${{ env.CF_TOKEN == '' }}
+        run: echo "::warning::No CLOUDFLARE_API_TOKEN set — built only, nothing deployed."

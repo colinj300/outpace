@@ -1,5 +1,5 @@
 import { json, fail, readJson } from "../_lib/db.js";
-import { normaliseName, profile as lbProfile } from "../_lib/nohesi.js";
+import { normaliseName, profile as lbProfile, topScores } from "../_lib/nohesi.js";
 import { newToken, randomHex, sha256 } from "../_lib/auth.js";
 
 // The overlay calls this with the name it read off the game and a stable
@@ -13,10 +13,30 @@ export async function onRequestPost({ request, env }) {
     return fail(400, "bad payload");
   }
 
-  const name = normaliseName(body.name).toLowerCase();
   const install = String(body.install || "").replace(/[^a-zA-Z0-9_\-]/g, "").slice(0, 48);
-  if (!name) return fail(400, "that name is not a valid No Hesi name");
   if (!install) return fail(400, "missing install id");
+
+  let name = normaliseName(body.name || "").toLowerCase();
+
+  // with no name given, find it from the Steam persona the game hands us
+  if (!name && body.steam) {
+    const needle = String(body.steam).trim().toLowerCase();
+    const matches = new Map();
+    for (let page = 0; page < 3; page += 1) {
+      const rows = await topScores(env, "", 100, page * 100);
+      if (!rows.length) break;
+      for (const row of rows) {
+        if (String(row.steamName || "").toLowerCase() !== needle) continue;
+        const seen = matches.get(row.name);
+        if (!seen || row.score > seen.score) matches.set(row.name, row);
+      }
+    }
+    const best = [...matches.values()].sort((a, b) => b.score - a.score)[0];
+    if (best) name = best.name.toLowerCase();
+  }
+
+  if (!name) return fail(400, "could not match this PC to a leaderboard name");
+  if (!normaliseName(name)) return fail(400, "that name is not a valid No Hesi name");
 
   const found = await lbProfile(env, name);
   if (!found) return fail(404, "no leaderboard entry for that name yet");

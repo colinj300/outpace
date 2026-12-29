@@ -1,6 +1,6 @@
 import { topScores, MAPS } from "./_lib/nohesi.js";
 import { recentRuns } from "./_lib/db.js";
-import { layout, html, esc, num, compact, runRow, scoreRow, empty } from "./_lib/html.js";
+import { layout, html, esc, num, compact, runRow, scoreRow, empty, lbHead } from "./_lib/html.js";
 
 export async function onRequestGet({ env }) {
   const top = await topScores(env, "", 8);
@@ -25,7 +25,10 @@ export async function onRequestGet({ env }) {
 <section class="section">
   <div class="section__head"><h2 class="section__title">Fastest right now</h2>
     <div class="section__meta"><a class="section__action" href="/rankings">All maps</a></div></div>
-  <ul class="runlist">${top.map((r) => scoreRow(r)).join("")}</ul>
+  ${lbHead()}
+  <ol class="lbtable">${top
+    .map((r, idx) => scoreRow(r, { place: idx + 1, top: top[0] ? top[0].score : 1 }))
+    .join("")}</ol>
   ${top.length ? "" : empty("The leaderboard is quiet.", "It reads live from No Hesi when you load a map.")}
 </section>
 

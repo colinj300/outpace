@@ -73,7 +73,7 @@ const NAV = [
   ["/start", "Get it"],
 ];
 
-export function layout(title, body, { description = "", accent = 158 } = {}) {
+export function layout(title, body, { description = "", accent = 343 } = {}) {
   const full = title ? `${esc(title)} · Outpace` : "Outpace · pace against your best";
   const nav = NAV.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join("");
   return `<!doctype html>
@@ -117,21 +117,29 @@ export function avatar(pfp, name, size = 64) {
   return `<span class="avatar" style="${style}" aria-hidden="true"><span>${initial}</span></span>`;
 }
 
-export function scoreRow(row, { showMap = true } = {}) {
-  return `<li class="runrow">
-  <a class="runrow__main" href="/u/${encodeURIComponent(row.name)}">
-    <span class="runrow__date">#${num(row.position)}${row.total ? `<span class="runrow__time">of ${compact(row.total)}</span>` : ""}</span>
-    <span class="runrow__where">
-      <span class="runrow__car">${esc(row.name)}</span>
-      <span class="dot" aria-hidden="true"></span>
-      <span class="runrow__track">${esc(carLabel(row.car))} · ${num(row.distance)} km${showMap ? ` · ${esc(mapName(row.map))}` : ""}</span>
+export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
+  const share = Math.max(2, Math.round((row.score / Math.max(1, top)) * 100));
+  return `<li class="lbrow" style="--rank:${rankTone(row.rankName)}">
+  <span class="lbrow__pos"><b>${place || row.position}</b><small>#${num(row.position)}</small></span>
+  <a class="lbrow__who" href="/u/${encodeURIComponent(row.name)}">
+    <span class="lbrow__face">${avatar(row.pfp, row.name, 34)}</span>
+    <span class="lbrow__meta">
+      <span class="lbrow__name">${esc(row.name)}</span>
+      <span class="lbrow__car">${esc(carLabel(row.car))}${showMap ? ` · ${esc(mapName(row.map))}` : ""}${
+        row.distance ? ` · ${num(row.distance)} km` : ""
+      }</span>
+      ${rankPill(row.rankName, row.tier)}
     </span>
-    <span class="runrow__tags">${rankPill(row.rankName, row.tier)}</span>
   </a>
-  <span class="runrow__nums">
-    <span class="num runrow__peak">${compact(row.score)}</span>
+  <span class="lbrow__score">
+    <span class="lbrow__bar" style="--w:${share}%"></span>
+    <b>${compact(row.score)}</b>
   </span>
 </li>`;
+}
+
+export function lbHead(labels = ["Rank", "Driver", "Score"]) {
+  return `<div class="lbhead" aria-hidden="true">${labels.map((l) => `<span>${esc(l)}</span>`).join("")}</div>`;
 }
 
 export function runRow(run, name) {

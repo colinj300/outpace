@@ -1,5 +1,5 @@
 import { MAPS, topScores, thresholds, mapName, rankTone } from "./_lib/nohesi.js";
-import { layout, html, esc, num, compact, scoreRow, empty, errorPage } from "./_lib/html.js";
+import { layout, html, esc, num, compact, scoreRow, empty, errorPage, lbHead } from "./_lib/html.js";
 
 const PAGE = 25;
 
@@ -44,7 +44,10 @@ export async function onRequestGet({ request, env }) {
 </header>
 <nav class="tabs" aria-label="Map">${tabs}</nav>
 ${ladder ? `<ul class="ladder">${ladder}</ul>` : ""}
-<ul class="runlist">${rows.map((r) => scoreRow(r, { showMap: false })).join("")}</ul>
+${lbHead(["Rank", "Driver", "Score"])}
+<ol class="lbtable" start="${page * PAGE + 1}">${rows
+    .map((r, i) => scoreRow(r, { place: page * PAGE + i + 1, top: rows[0] ? rows[0].score : 1, showMap: false }))
+    .join("")}</ol>
 ${rows.length ? "" : empty("No scores on this map yet.")}
 ${pager}`;
 

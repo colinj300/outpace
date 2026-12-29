@@ -20,7 +20,13 @@ export function mapName(id) {
 export async function lb(path, env, ttl = TTL) {
   const key = path;
   const now = Date.now();
-  const hit = await env.DB.prepare(`SELECT body, status, fetched_at FROM lb_cache WHERE key = ?`).bind(key).first();
+  // the cache table is optional: a missing one must not break a page
+  let hit = null;
+  try {
+    hit = await env.DB.prepare(`SELECT body, status, fetched_at FROM lb_cache WHERE key = ?`).bind(key).first();
+  } catch {
+    hit = null;
+  }
   if (hit && now - hit.fetched_at < ttl) {
     return { status: hit.status, data: safeParse(hit.body), cached: true };
   }
@@ -40,12 +46,16 @@ export async function lb(path, env, ttl = TTL) {
   }
 
   if (status === 200) {
-    await env.DB.prepare(
+    try {
+      await env.DB.prepare(
       `INSERT INTO lb_cache (key, body, status, fetched_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(key) DO UPDATE SET body = excluded.body, status = excluded.status, fetched_at = excluded.fetched_at`
     )
-      .bind(key, body, status, now)
-      .run();
+        .bind(key, body, status, now)
+        .run();
+    } catch {
+      /* no cache table, keep going */
+    }
   }
   return { status, data: safeParse(body) };
 }
@@ -71,6 +81,7 @@ export function cleanScore(row) {
     name: String(row.nohesi_name),
     pfp: typeof row.nohesi_pfp === "string" ? row.nohesi_pfp : "",
     steamid: String(row.steamid || ""),
+    steamName: String(row.steam_name || ""),
     map: String(row.map || ""),
     score: Number(row.score) || 0,
     combo: Number(row.combo) || 0,
@@ -115,10 +126,17 @@ export async function playerOnMap(env, name, map) {
   return cleanScore(res.data);
 }
 
+// The ladder reads like the board's own colours, not ours.
 export function rankTone(rankName) {
   const key = String(rankName || "").toLowerCase();
-  if (key === "certified") return "var(--accent)";
-  if (key === "sanctioned") return "hsl(265 80% 70%)";
-  if (key === "ghost") return "hsl(200 80% 70%)";
-  return "var(--ink-3)";
+  const tones = {
+    certified: "#ff2d6f",
+    sanctioned: "#a855f7",
+    ghost: "#38bdf8",
+    licensed: "#22d3ee",
+    marked: "#f59e0b",
+    noticed: "#94a3b8",
+    listed: "#64748b",
+  };
+  return tones[key] || "var(--ink-3)";
 }

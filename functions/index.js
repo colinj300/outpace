@@ -1,84 +1,47 @@
-import { stats, recentRuns } from "./_lib/db.js";
-import { layout, esc, num, km, clock, runRow, empty } from "./_lib/html.js";
+import { topScores, MAPS } from "./_lib/nohesi.js";
+import { recentRuns } from "./_lib/db.js";
+import { layout, html, esc, num, compact, runRow, scoreRow, empty } from "./_lib/html.js";
 
-export async function onRequestGet({ env, data }) {
-  const user = data.user;
+export async function onRequestGet({ env }) {
+  const top = await topScores(env, "", 8);
+  const { results } = await env.DB.prepare(
+    `SELECT id, ts, car, track, peak, session, tags, name FROM runs ORDER BY ts DESC LIMIT 6`
+  ).all();
+  const published = results || [];
 
-  if (!user) {
-    const { results } = await env.DB.prepare(
-      `SELECT r.id, r.ts, r.car, r.track, r.peak, r.session, r.tags, u.handle
-         FROM runs r JOIN users u ON u.id = r.user_id
-        WHERE u.public = 1 ORDER BY r.ts DESC LIMIT 6`
-    ).all();
-    const latest = (results || []).map((r) => runRow(r, { handle: r.handle })).join("");
-    return new Response(
-      layout(
-        null,
-        "",
-        `<section class="hero" data-reveal>
-          <div class="kicker">Highway runs, kept</div>
-          <h1 class="hero__name">Your best, on the record</h1>
-          <p class="hero__bio">Outpace scores every run against your own best while you drive. This is where
-          they pile up: splits, streaks, badges, the lot. Pair the overlay once and it publishes by itself.</p>
-          <div class="hero__links">
-            <a class="btn" href="/join">Create an account</a>
-            <a class="btn btn--ghost" href="/feed">See what people are running</a>
-          </div>
-        </section>
-        <section class="section">
-          <div class="section__head"><h2 class="section__title">Latest runs</h2>
-            <div class="section__meta"><a class="section__action" href="/feed">All of it</a></div></div>
-          <ul class="runlist">${latest || ""}</ul>
-          ${latest ? "" : empty("Nothing published yet.", "Yours could be first.")}
-        </section>`,
-        { description: "Live No Hesi score against your personal best, kept as a record." }
-      ),
-      { headers: { "content-type": "text/html; charset=utf-8" } }
-    );
-  }
+  const body = `
+<section class="hero" data-reveal>
+  <p class="kicker">No Hesi, on the record</p>
+  <h1 class="hero__name">Race your best. Keep the receipts.</h1>
+  <p class="hero__bio">Outpace reads the score out of the game and races you against your own line,
+  live, with splits and a ghost. The overlay is free; the site is where the runs pile up.
+  Everything below is read from the No Hesi leaderboard.</p>
+  <div class="hero__links">
+    <a class="btn" href="/start">Get the overlay</a>
+    <a class="btn btn--ghost" href="/rankings">See the rankings</a>
+  </div>
+</section>
 
-  const totals = await stats(env, user.id);
-  const runs = await recentRuns(env, user.id, 8);
-  const device = await env.DB.prepare(`SELECT COUNT(*) AS n FROM devices WHERE user_id = ?`).bind(user.id).first();
-  const paired = (device && device.n) > 0;
+<section class="section">
+  <div class="section__head"><h2 class="section__title">Fastest right now</h2>
+    <div class="section__meta"><a class="section__action" href="/rankings">All maps</a></div></div>
+  <ul class="runlist">${top.map((r) => scoreRow(r)).join("")}</ul>
+  ${top.length ? "" : empty("The leaderboard is quiet.", "It reads live from No Hesi when you load a map.")}
+</section>
 
-  const tiles = [
-    ["Runs", num(totals.runs)],
-    ["Distance", km(totals.dist)],
-    ["Time", clock(totals.time)],
-    ["Best", num(totals.best)],
-  ]
-    .map(
-      ([label, value]) =>
-        `<div class="stat"><dt class="stat__label">${label}</dt><dd class="stat__value num">${value}</dd></div>`
-    )
-    .join("");
+<section class="section">
+  <div class="section__head"><h2 class="section__title">Just published</h2>
+    <div class="section__meta"><a class="section__action" href="/feed">Everything</a></div></div>
+  <ul class="runlist">${published.map((r) => runRow(r, r.name)).join("")}</ul>
+  ${published.length ? "" : empty("Nothing published yet.", "Pair the overlay and finish a run.")}
+</section>
 
-  return new Response(
-    layout(
-      user,
-      "Dashboard",
-      `<header class="pagehead"><p class="kicker">Signed in as @${esc(user.handle)}</p>
-        <h1>${esc(user.name)}</h1>
-        <p class="pagehead__note">${
-          paired
-            ? "The overlay is paired. Runs publish themselves when they finish."
-            : "Nothing is publishing yet — pair the overlay and runs will land here on their own."
-        }</p>
-        <p class="notfound__actions">
-          <a class="btn" href="/pair">${paired ? "Add another device" : "Pair the overlay"}</a>
-          <a class="btn btn--ghost" href="/u/${esc(user.handle)}">View public profile</a>
-        </p>
-      </header>
-      <dl class="statgrid">${tiles}</dl>
-      <section class="section">
-        <div class="section__head"><h2 class="section__title">Recent runs</h2>
-          <div class="section__meta"><a class="section__action" href="/u/${esc(user.handle)}">Everything</a></div></div>
-        <ul class="runlist">${runs.map((r) => runRow(r, {})).join("")}</ul>
-        ${runs.length ? "" : empty("No runs yet.", "Once the overlay is paired, finish a run and it appears here.")}
-      </section>`,
-      { accent: user.accent, description: `${user.name} on Outpace.` }
-    ),
-    { headers: { "content-type": "text/html; charset=utf-8" } }
-  );
+<section class="section">
+  <div class="section__head"><h2 class="section__title">Maps</h2></div>
+  <ul class="maps">${MAPS.map(
+    ([id, label]) => `<li><a href="/rankings?map=${encodeURIComponent(id)}">${esc(label)}</a></li>`
+  ).join("")}</ul>
+</section>`;
+
+  return html(layout("", body, { description: "Live No Hesi score against your best, and a record of every run." }));
 }

@@ -1,15 +1,15 @@
-import { json, fail, bearerUser, stats } from "../_lib/db.js";
+import { json, fail, bearerProfile, stats } from "../_lib/db.js";
 
-// The app calls this after pairing to confirm who it is talking to.
+// The overlay confirms who it is talking to before showing the profile link.
 export async function onRequestGet({ request, env }) {
-  const user = await bearerUser(request, env);
-  if (!user) return fail(401, "bad or missing device token");
-  const totals = await stats(env, user.id);
+  const owner = await bearerProfile(request, env);
+  if (!owner) return fail(401, "bad or missing token");
+  const totals = await stats(env, owner.name);
   return json({
-    handle: user.handle,
-    name: user.name,
-    accent: user.accent,
-    runs: totals.runs,
-    profile: `https://outpace.rip/u/${user.handle}`,
+    name: owner.name,
+    display: owner.display || owner.name,
+    pfp: owner.pfp,
+    runs: totals ? totals.runs : 0,
+    profile: `https://outpace.rip/u/${encodeURIComponent(owner.name)}`,
   });
 }

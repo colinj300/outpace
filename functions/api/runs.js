@@ -1,9 +1,9 @@
-import { json, fail, readJson, bearerUser, cleanRun, insertRun } from "../_lib/db.js";
+import { json, fail, readJson, bearerProfile, cleanRun, insertRun } from "../_lib/db.js";
 
-// App-authenticated push. Accepts one run or a batch of up to 50.
+// App-authenticated push. The token decides who the run belongs to.
 export async function onRequestPost({ request, env }) {
-  const user = await bearerUser(request, env);
-  if (!user) return fail(401, "bad or missing device token");
+  const owner = await bearerProfile(request, env);
+  if (!owner) return fail(401, "bad or missing token");
 
   let body = {};
   try {
@@ -16,18 +16,18 @@ export async function onRequestPost({ request, env }) {
   if (incoming.length > 50) return fail(413, "send 50 runs at most");
 
   const stored = [];
-  const rejected = [];
+  let rejected = 0;
   for (const raw of incoming) {
     const run = cleanRun(raw);
     if (!run) {
-      rejected.push(raw && raw.ts ? raw.ts : null);
+      rejected += 1;
       continue;
     }
-    const id = await insertRun(env, user.id, run);
+    const id = await insertRun(env, owner.name, run);
     if (id) stored.push({ id, ts: run.ts });
   }
 
-  return json({ stored, skipped: incoming.length - stored.length, rejected, handle: user.handle });
+  return json({ stored, skipped: incoming.length - stored.length, rejected, name: owner.name });
 }
 
 export { onRequestPost as onRequestGet };

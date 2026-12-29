@@ -1,176 +1,130 @@
-"""End-to-end check of the API against `wrangler pages dev` on 127.0.0.1:8788.
+"""API checks against `wrangler pages dev` on 127.0.0.1:8788.
 
-    python tools/test_api.py
+Needs network: claims and profiles are read live from the No Hesi leaderboard.
 """
 
 import http.client
 import json
-import re
 import sys
 import time
 import urllib.parse
 from datetime import datetime, timedelta
 
 HOST, PORT = "127.0.0.1", 8788
+NAME = "h4"
 fails = []
 
 
-def call(method, path, *, body=None, json_body=None, cookie=None, token=None, form=None):
-    conn = http.client.HTTPConnection(HOST, PORT, timeout=20)
-    headers = {}
+def call(method, path, body=None, headers=None):
+    conn = http.client.HTTPConnection(HOST, PORT, timeout=25)
+    headers = dict(headers or {})
     payload = None
-    if json_body is not None:
-        payload = json.dumps(json_body)
+    if isinstance(body, dict):
+        payload = json.dumps(body)
         headers["content-type"] = "application/json"
-    elif form is not None:
-        payload = urllib.parse.urlencode(form)
-        headers["content-type"] = "application/x-www-form-urlencoded"
-    elif body is not None:
+    elif isinstance(body, str):
         payload = body
-    if cookie:
-        headers["cookie"] = cookie
-    if token:
-        headers["authorization"] = f"Bearer {token}"
+        headers["content-type"] = "application/x-www-form-urlencoded"
     headers["origin"] = f"http://{HOST}:{PORT}"
     conn.request(method, path, payload, headers)
     res = conn.getresponse()
-    data = res.read().decode("utf-8", "replace")
-    conn.close()
-    return res.status, data, {k.lower(): v for k, v in res.getheaders()}
+    return res.status, res.read().decode("utf-8", "replace")
 
 
 def check(label, cond, detail=""):
-    if cond:
-        print(f"  ok   {label}")
-    else:
-        print(f"  FAIL {label} {detail}")
+    print(("  ok   " if cond else "  FAIL ") + label + ("" if cond else f"  [{detail}]"))
+    if not cond:
         fails.append(label)
 
 
 def main():
-    handle = f"t{int(time.time()) % 100000}"
+    stamp = str(int(time.time()))[-6:]
 
-    status, body, _ = call("GET", "/")
-    check("landing renders", status == 200 and "Your best, on the record" in body, status)
+    status, body = call("GET", "/")
+    check("home renders", status == 200 and "Race your best" in body, status)
 
-    status, body, headers = call("POST", "/join", form={
-        "handle": handle, "name": "Test Driver", "password": "correct-horse-9"})
-    check("signup redirects", status == 303, status)
-    cookie_value = re.search(r"op_sess=([^;]+)", headers.get("set-cookie", ""))
-    check("session cookie set", bool(cookie_value))
-    cookie = f"op_sess={cookie_value.group(1)}" if cookie_value else ""
-    assert cookie
+    status, body = call("GET", "/rankings")
+    check("rankings render", status == 200 and "Shutoko" in body, status)
 
-    status, body, _ = call("GET", "/", cookie=cookie)
-    check("dashboard when signed in", status == 200 and "Signed in as @" in body, status)
+    status, body = call("GET", f"/api/lookup?name={NAME}")
+    check("lookup finds a real name", status == 200 and json.loads(body).get("found") is True, status)
 
-    status, body, _ = call("POST", "/join", form={
-        "handle": handle, "name": "Dup", "password": "correct-horse-9"})
-    check("duplicate handle rejected", status == 400 and "taken" in body, status)
+    status, body = call("GET", "/api/lookup?name=definitely_not_a_driver_9x")
+    check("lookup 404s unknown", status == 404, status)
 
-    status, body, _ = call("POST", "/login", form={"handle": handle, "password": "wrong-password"})
-    check("bad password rejected", status == 401, status)
+    status, body = call("POST", "/api/claim", {"name": NAME, "install": f"test-{stamp}"})
+    check("claim returns a token", status == 200 and json.loads(body).get("token", "").startswith("op_"), body[:120])
+    token = json.loads(body).get("token", "")
+    auth = {"authorization": f"Bearer {token}"}
 
-    status, body, _ = call("POST", "/login", form={"handle": handle, "password": "correct-horse-9"})
-    check("login works", status == 303, status)
+    status, body = call("POST", "/api/claim", {"name": "!!!", "install": "x"})
+    check("claim rejects rubbish names", status == 400, status)
 
-    # pairing
-    status, body, _ = call("POST", "/api/pair/start", json_body={"device": "test rig"})
-    check("pair start", status == 200, status)
-    pair = json.loads(body)
-    code, poll = pair["code"], pair["poll"]
-    check("code shape", re.fullmatch(r"[BCDFGHJKLMNPQRSTVWXYZ23456789]{6}", code) is not None, code)
+    status, body = call("GET", "/api/me", headers=auth)
+    check("me returns the name", status == 200 and json.loads(body)["name"] == NAME, status)
 
-    status, body, _ = call("POST", "/api/pair/claim", json_body={"poll": poll})
-    check("claim pending before approval", status == 202, status)
+    status, body = call("GET", "/api/me")
+    check("me needs a token", status == 401, status)
 
-    status, body, _ = call("POST", "/api/pair/approve", json_body={"code": code}, cookie=cookie)
-    check("approve by session", status == 200, status)
-
-    status, body, _ = call("POST", "/api/pair/claim", json_body={"poll": poll})
-    check("claim returns token", status == 200, status)
-    token = json.loads(body)["token"]
-    check("token shape", token.startswith("op_"), token[:6])
-
-    status, body, _ = call("POST", "/api/pair/claim", json_body={"poll": poll})
-    check("second claim is 410", status == 410, status)
-
-    status, body, _ = call("POST", "/api/pair/approve", json_body={"code": code}, cookie=cookie)
-    check("re-approve used code is 409", status == 409, status)
-
-    status, body, _ = call("GET", "/api/me", token=token)
-    check("me returns handle", status == 200 and json.loads(body)["handle"] == handle, status)
-
-    status, body, _ = call("GET", "/api/me", token="op_deadbeef")
-    check("bad token rejected", status == 401, status)
-
-    # publishing
     now = datetime.now()
-    runs = []
-    for i in range(3):
-        t = now - timedelta(minutes=30 - i * 5)
-        runs.append({
-            "ts": int(t.timestamp() * 1000),
-            "car": "bmw_z4",
-            "track": "srp_shutoko",
-            "peak": 400_000 + i * 90_000,
-            "dist": 3000 + i * 400,
-            "time": 90 + i * 10,
-            "session": "combo" if i == 2 else "clean",
-            "curve": [{"d": 0, "s": 0}, {"d": 1500, "s": 200000 + i * 1000}, {"d": 3000 + i * 400, "s": 400000 + i * 90000}],
+    runs = [
+        {
+            "ts": int((now - timedelta(minutes=m)).timestamp() * 1000),
+            "car": "nohesi_bmw_z4",
+            "track": "shuto_revival_project_beta",
+            "peak": 900_000 + m * 1000,
+            "dist": 4000 + m,
+            "time": 120,
+            "session": "combo",
+            "curve": [{"d": 0, "s": 0}, {"d": 2000, "s": 400_000}, {"d": 4000, "s": 900_000}],
             "tags": ["night"],
-            "note": "api test",
-        })
-    status, body, _ = call("POST", "/api/runs", json_body={"runs": runs}, token=token)
-    check("batch ingest", status == 200 and len(json.loads(body)["stored"]) == 3, body[:120])
+        }
+        for m in range(1, 4)
+    ]
+    status, body = call("POST", "/api/runs", {"runs": runs}, auth)
+    check("ingest stores runs", status == 200 and len(json.loads(body).get("stored", [])) == 3, body[:160])
 
-    status, body, _ = call("POST", "/api/runs", json_body={"runs": runs}, token=token)
-    check("duplicates skipped", status == 200 and not json.loads(body)["stored"], body[:80])
+    status, body = call("POST", "/api/runs", {"runs": runs}, auth)
+    check("duplicates skipped", status == 200 and not json.loads(body)["stored"], body[:100])
 
-    status, body, _ = call("POST", "/api/runs", json_body={"runs": [{"ts": 1, "car": "x", "track": "y",
-                                                                     "peak": -5, "dist": 0, "time": 0}]}, token=token)
-    check("rubbish rejected", status == 200 and json.loads(body)["rejected"], body[:80])
+    status, body = call("POST", "/api/runs", {"runs": [{"ts": 5, "car": "a", "track": "b",
+                                                        "peak": 0, "dist": 0, "time": 0}]}, auth)
+    check("junk rejected", status == 200 and json.loads(body)["rejected"] == 1, body[:100])
 
-    status, body, _ = call("POST", "/api/runs", json_body={"runs": runs})
-    check("ingest needs a token", status == 401, status)
+    status, body = call("POST", "/api/runs", {"runs": runs})
+    check("ingest needs auth", status == 401, status)
 
-    # pages
-    status, body, _ = call("GET", f"/u/{handle}")
-    check("profile renders runs", status == 200 and "api test" not in body and "bmw" in body.lower(), status)
+    status, body = call("POST", "/api/pace", {"name": NAME, "map": "shuto_revival_project_beta"})
+    check("pace code created", status == 200 and len(json.loads(body).get("code", "")) == 6, body[:140])
+    code = json.loads(body).get("code", "")
 
-    status, body, _ = call("GET", "/api/devices", cookie=cookie)
-    device_id = json.loads(body)["devices"][0]["id"] if status == 200 else ""
-    check("device listed", status == 200 and bool(device_id), status)
+    status, body = call("GET", f"/api/pace?code={code}")
+    pace = json.loads(body) if status == 200 else {}
+    check("pace resolves with a curve", status == 200 and len(pace.get("curve", [])) > 1, body[:140])
+    check("pace carries the owner", pace.get("name") == NAME, pace.get("name"))
 
-    status, body, _ = call("GET", "/u/" + handle)
-    match = re.search(r'href="/r/([a-z0-9]+)"', body)
-    check("run link present", bool(match))
-    if match:
-        status, run_body, _ = call("GET", f"/r/{match.group(1)}")
-        check("run page renders", status == 200 and "curve" in run_body, status)
+    status, body = call("GET", "/api/pace?code=ZZZZZZ")
+    check("unknown code 404s", status == 404, status)
 
-    status, body, _ = call("GET", "/feed")
-    check("feed includes the run", status == 200 and handle in body, status)
+    status, body = call("GET", f"/u/{NAME}")
+    check("profile renders", status == 200 and "#" in body, status)
 
-    # visibility
-    status, body, _ = call("POST", "/settings", form={
-        "name": "Test Driver", "callsign": "T", "bio": "b", "accent": "200", "public": "0"}, cookie=cookie)
-    check("settings save", status == 200, status)
-    status, body, _ = call("GET", f"/u/{handle}")
-    check("unlisted hidden from strangers", status == 403, status)
-    status, body, _ = call("GET", f"/u/{handle}", cookie=cookie)
-    check("unlisted visible to owner", status == 200, status)
+    status, body = call("GET", f"/p/{code}")
+    check("pace page renders", status == 200 and code in body, status)
 
-    # device revoke kills the token
-    status, body, _ = call("DELETE", f"/api/devices?id={device_id}", cookie=cookie)
-    check("device removed", status == 200, status)
-    status, body, _ = call("GET", "/api/me", token=token)
-    check("revoked token stops working", status == 401, status)
+    status, body = call("GET", "/feed")
+    check("feed renders", status == 200 and NAME in body, status)
+
+    status, body = call("GET", "/u/nobody_here_9x")
+    check("unknown profile 404s", status == 404, status)
+
+    status, body = call("GET", "/api/lookup?name=" + NAME + "&map=shuto_revival_project_beta")
+    check("map-scoped lookup", status == 200 and json.loads(body).get("found") is True, status)
 
     print()
     print(f"{len(fails)} failure(s)")
-    for f in fails:
-        print(" -", f)
+    for row in fails:
+        print(" -", row)
     return 1 if fails else 0
 
 

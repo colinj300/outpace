@@ -1,4 +1,6 @@
-// Server-rendered pages for the dynamic routes. Same classes as the static site.
+// Server-rendered pages. Same classes as the static site.
+
+import { mapName, rankTone } from "./nohesi.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -14,6 +16,14 @@ export function num(value) {
   return Number(value || 0).toLocaleString("en-GB");
 }
 
+export function compact(value) {
+  const n = Number(value || 0);
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e4) return `${(n / 1e3).toFixed(1)}K`;
+  return num(n);
+}
+
 export function km(metres) {
   return `${(Number(metres || 0) / 1000).toFixed(2)} km`;
 }
@@ -27,7 +37,8 @@ export function clock(seconds) {
 }
 
 export function dateLabel(ts) {
-  const d = new Date(Number(ts));
+  const d = new Date(typeof ts === "string" && ts.length > 12 ? ts : Number(ts));
+  if (Number.isNaN(d.getTime())) return "";
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -37,44 +48,46 @@ export function timeLabel(ts) {
 }
 
 export function titleCase(value) {
-  return String(value || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return String(value || "").replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function carLabel(id) {
+  return String(id || "")
+    .replace(/^nohesi_/, "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function rankPill(rankName, tier) {
+  if (!rankName) return "";
+  const colour = rankTone(rankName);
+  return `<span class="rank" style="--rank:${colour}">${esc(rankName)}${
+    tier ? `<b>${esc(tier)}</b>` : ""
+  }</span>`;
 }
 
 const NAV = [
-  ["/", "Dashboard"],
-  ["/feed", "Feed"],
+  ["/", "Home"],
+  ["/rankings", "Rankings"],
+  ["/feed", "Published"],
+  ["/start", "Get it"],
 ];
 
-function navHtml(user) {
-  const links = [...NAV];
-  if (user) links.push(["/pair", "Pair a device"], ["/settings", "Settings"]);
-  const items = links
-    .map(([href, label]) => `<a href="${href}">${esc(label)}</a>`)
-    .join("");
-  const right = user
-    ? `<a href="/u/${esc(user.handle)}" class="topbar__handle">@${esc(user.handle)}</a>`
-    : `<a href="/join" class="btn btn--sm">Create an account</a>`;
-  return `<header class="topbar">
-  <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
-  <nav class="nav" aria-label="Main">${items}</nav>
-  ${right}
-</header>`;
-}
-
-export function layout(user, title, body, { description = "", accent = 158, wide = false } = {}) {
-  const full = title ? `${esc(title)} · Outpace` : "Outpace";
+export function layout(title, body, { description = "", accent = 158 } = {}) {
+  const full = title ? `${esc(title)} · Outpace` : "Outpace · pace against your best";
+  const nav = NAV.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${full}</title>
-<meta name="description" content="${esc(description || "An Outpace stats scrapbook.")}">
+<meta name="description" content="${esc(description || "Live No Hesi score against your personal best.")}">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="hsl(${accent} 40% 7%)">
 <meta property="og:site_name" content="Outpace">
 <meta property="og:title" content="${full}">
-<meta property="og:description" content="${esc(description || "An Outpace stats scrapbook.")}">
+<meta property="og:description" content="${esc(description || "Live No Hesi score against your personal best.")}">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <script src="/assets/app.js" defer></script>
@@ -82,39 +95,66 @@ export function layout(user, title, body, { description = "", accent = 158, wide
 <body style="--hue:${Number(accent) || 158}">
 <a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"><span></span></div>
-${navHtml(user)}
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
+  <nav class="nav" aria-label="Main">${nav}</nav>
+</header>
 <main id="main">${body}</main>
 <footer class="footer">
-  <p>Runs come from the Outpace overlay. No trackers, no analytics.</p>
+  <p>Runs come from the Outpace overlay. Scores and ranks read from the No Hesi leaderboard.</p>
   <p class="footer__meta">outpace.rip</p>
 </footer>
 </body>
 </html>`;
 }
 
-export function runRow(run, { handle }) {
-  const tags = (() => {
-    try {
-      return JSON.parse(run.tags || "[]");
-    } catch {
-      return [];
-    }
-  })();
-  const tagHtml = tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+export function avatar(pfp, name, size = 64) {
+  const initial = esc((name || "?").slice(0, 1).toUpperCase());
+  const style = `--size:${size}px`;
+  if (pfp) {
+    return `<span class="avatar avatar--photo" style="${style}"><img src="${esc(pfp)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+  }
+  return `<span class="avatar" style="${style}" aria-hidden="true"><span>${initial}</span></span>`;
+}
+
+export function scoreRow(row, { showMap = true } = {}) {
+  return `<li class="runrow">
+  <a class="runrow__main" href="/u/${encodeURIComponent(row.name)}">
+    <span class="runrow__date">#${num(row.position)}${row.total ? `<span class="runrow__time">of ${compact(row.total)}</span>` : ""}</span>
+    <span class="runrow__where">
+      <span class="runrow__car">${esc(row.name)}</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span class="runrow__track">${esc(carLabel(row.car))} · ${num(row.distance)} km${showMap ? ` · ${esc(mapName(row.map))}` : ""}</span>
+    </span>
+    <span class="runrow__tags">${rankPill(row.rankName, row.tier)}</span>
+  </a>
+  <span class="runrow__nums">
+    <span class="num runrow__peak">${compact(row.score)}</span>
+  </span>
+</li>`;
+}
+
+export function runRow(run, name) {
+  let tags = [];
+  try {
+    tags = JSON.parse(run.tags || "[]");
+  } catch {
+    tags = [];
+  }
   return `<li class="runrow">
   <a class="runrow__main" href="/r/${esc(run.id)}">
     <span class="runrow__date">${esc(dateLabel(run.ts))}<span class="runrow__time">${esc(timeLabel(run.ts))}</span></span>
     <span class="runrow__where">
-      <span class="runrow__car">${esc(titleCase(run.car))}</span>
+      <span class="runrow__car">${esc(carLabel(run.car))}</span>
       <span class="dot" aria-hidden="true"></span>
-      <span class="runrow__track">${esc(titleCase(run.track))}</span>
+      <span class="runrow__track">${esc(mapName(run.track))}</span>
     </span>
-    <span class="runrow__tags">${tagHtml}</span>
+    <span class="runrow__tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</span>
   </a>
   <span class="runrow__nums">
+    <a class="muted" style="font-size:11px" href="/u/${encodeURIComponent(run.name || name || "")}">@${esc(run.name || name || "")}</a>
     <span class="num runrow__peak">${num(run.peak)}</span>
     <span class="chip chip--mute runrow__session">${esc(run.session)}</span>
-    ${handle ? `<span class="muted" style="font-size:11px">@${esc(handle)}</span>` : ""}
   </span>
 </li>`;
 }
@@ -125,22 +165,24 @@ export function empty(title, body = "", action = "") {
   }${action}</div>`;
 }
 
-export function errorPage(user, status, title, message, accent) {
+export function errorPage(status, title, message) {
   return new Response(
     layout(
-      user,
       title,
       `<div class="notfound"><p class="notfound__code">${status}</p><h1 class="notfound__title">${esc(
         title
       )}</h1><p class="prose-lede">${esc(message)}</p>
-      <p class="notfound__actions"><a class="btn" href="/">Back to the dashboard</a>
-      <a class="btn btn--ghost" href="/feed">Browse the feed</a></p></div>`,
-      { accent }
+      <p class="notfound__actions"><a class="btn" href="/">Home</a>
+      <a class="btn btn--ghost" href="/rankings">Rankings</a></p></div>`
     ),
     { status, headers: { "content-type": "text/html; charset=utf-8" } }
   );
 }
 
-export function redirect(location, headers = {}) {
-  return new Response(null, { status: 303, headers: { location, ...headers } });
+export function html(body, status = 200) {
+  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+export function redirect(location) {
+  return new Response(null, { status: 303, headers: { location } });
 }

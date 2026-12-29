@@ -1,57 +1,50 @@
-"""Push what the in-game app queued into the local API, as the real bridge would."""
+"""Take what the in-game app queued and push it through the real ingest path.
 
-import json
+    python tools/test_queue.py
+"""
+
 import http.client
+import json
 import pathlib
-import urllib.parse
+import time
 
 HOST, PORT = "127.0.0.1", 8788
-queue = pathlib.Path(r"C:\Users\THRONE\AppData\Local\Temp\opencode\outpace_run\tracker\publish-queue.jsonl")
-
-
-cookie = ""
+QUEUE = pathlib.Path(r"C:\Users\THRONE\AppData\Local\Temp\opencode\outpace_run\tracker\publish-queue.jsonl")
 
 
 def call(method, path, body=None, headers=None):
+    conn = http.client.HTTPConnection(HOST, PORT, timeout=25)
     headers = dict(headers or {})
-    if cookie:
-        headers["cookie"] = cookie
-    conn = http.client.HTTPConnection(HOST, PORT, timeout=20)
-    conn.request(method, path, body, headers)
+    payload = None
+    if isinstance(body, dict):
+        payload = json.dumps(body)
+        headers["content-type"] = "application/json"
+    headers["origin"] = f"http://{HOST}:{PORT}"
+    conn.request(method, path, payload, headers)
     res = conn.getresponse()
-    got = res.getheader("set-cookie") or ""
-    if "op_sess=" in got:
-        globals()["cookie"] = "op_sess=" + got.split("op_sess=")[1].split(";")[0]
     return res.status, res.read().decode()
 
 
-stamp = str(int(__import__("time").time()) % 100000)
-handle = f"q{stamp}"
-status, _ = call("POST", "/join", urllib.parse.urlencode(
-    {"handle": handle, "name": "Queue Test", "password": "correct-horse-9"}),
-    {"content-type": "application/x-www-form-urlencoded", "origin": f"http://{HOST}:{PORT}"})
-assert status == 303, status
+def main():
+    install = f"queue-{int(time.time())}"
+    status, body = call("POST", "/api/claim", {"name": "h4", "install": install})
+    assert status == 200, (status, body[:200])
+    token = json.loads(body)["token"]
 
-status, body = call("POST", "/api/pair/start", json.dumps({"device": "lua test"}),
-                    {"content-type": "application/json", "origin": f"http://{HOST}:{PORT}"})
-code, poll = json.loads(body)["code"], json.loads(body)["poll"]
-call("POST", "/api/pair/approve", json.dumps({"code": code}),
-     {"content-type": "application/json"})
-status, body = call("POST", "/api/pair/claim", json.dumps({"poll": poll}),
-                    {"content-type": "application/json"})
-token = json.loads(body)["token"]
+    lines = [line for line in QUEUE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    print("queued lines:", len(lines))
+    if not lines:
+        raise SystemExit("queue is empty — run the harness with a publish.json first")
 
-lines = [line for line in queue.read_text(encoding="utf-8").splitlines() if line.strip()]
-print("queued lines:", len(lines))
-if not lines:
-    raise SystemExit("queue is empty — did the harness run with a token?")
+    runs = [json.loads(line) for line in lines]
+    print("sample:", json.dumps(runs[0])[:160])
 
-runs = [json.loads(line) for line in lines]
-print("sample:", json.dumps(runs[0])[:180])
+    status, body = call("POST", "/api/runs", {"runs": runs}, {"authorization": f"Bearer {token}"})
+    print("ingest:", status, body[:160])
 
-status, body = call("POST", "/api/runs", json.dumps({"runs": runs}),
-                    {"content-type": "application/json", "authorization": f"Bearer {token}"})
-print("ingest:", status, body[:200])
+    status, body = call("GET", "/u/h4")
+    print("profile shows runs:", "runs with curves" in body and status == 200)
 
-status, body = call("GET", f"/u/{handle}")
-print("profile has runs:", status, "bmw" in body.lower())
+
+if __name__ == "__main__":
+    main()

@@ -105,6 +105,11 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
     else:
         (out / "assets").mkdir()
 
+    # the overlay build people download from the Get it page
+    downloads = ROOT / "download"
+    if downloads.exists():
+        shutil.copytree(downloads, out / "download")
+
     profile = data.profile
     handle = profile.get("handle") or "driver"
     global BUILD_NOTE

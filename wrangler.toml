@@ -5,4 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "outpace"
-database_id = "local"
+database_id = "ecb63b35-d279-4d8f-8e9a-35cf4965e641"

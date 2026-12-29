@@ -109,6 +109,8 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
     downloads = ROOT / "download"
     if downloads.exists():
         shutil.copytree(downloads, out / "download")
+    if (ROOT / "static").exists():
+        shutil.copytree(ROOT / "static", out, dirs_exist_ok=True)
 
     profile = data.profile
     handle = profile.get("handle") or "driver"

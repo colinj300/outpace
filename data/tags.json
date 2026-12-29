@@ -1,0 +1,52 @@
+{
+  "cars": {
+    "bmw_z4": {
+      "name": "BMW Z4",
+      "class": "Road"
+    },
+    "porsche_911_gt3": {
+      "name": "Porsche 911 GT3",
+      "class": "Track"
+    },
+    "nissan_gtr": {
+      "name": "Nissan GT-R",
+      "class": "Track"
+    },
+    "honda_s2000": {
+      "name": "Honda S2000",
+      "class": "Road"
+    },
+    "toyota_supra": {
+      "name": "Toyota Supra",
+      "class": "Drift"
+    }
+  },
+  "tracks": {
+    "srp_shutoko": {
+      "name": "Shutoko Revival",
+      "kind": "Highway"
+    },
+    "nohesi_canyon": {
+      "name": "Canyon Run",
+      "kind": "Canyon"
+    },
+    "nohesi_highway": {
+      "name": "No Hesi Highway",
+      "kind": "Highway"
+    }
+  },
+  "tags": {
+    "clean": "clean line",
+    "combo": "combo",
+    "night": "after midnight",
+    "wet": "wet",
+    "first-run": "first run in a while",
+    "warm-up": "warm-up",
+    "after-work": "after work",
+    "late": "late session",
+    "crash": "ended in a crash",
+    "close": "close to PB",
+    "weekend": "weekend",
+    "traffic": "heavy traffic"
+  }
+}

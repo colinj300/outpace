@@ -1,0 +1,33 @@
+{
+  "name": "Ash",
+  "handle": "ash",
+  "callsign": "SLIPSTREAM",
+  "bio": "Highway runs, clean lines, no combos before midnight. Losing to my own ghost since 2024.",
+  "since": "2024-03-11",
+  "accent": 158,
+  "public": true,
+  "pinned": {
+    "car": "bmw_z4",
+    "track": "srp_shutoko",
+    "target": 9000000,
+    "text": "sub-9M on the Shutoko"
+  },
+  "garage": [
+    {
+      "car": "bmw_z4",
+      "note": "The only car that behaves"
+    },
+    {
+      "car": "porsche_911_gt3",
+      "note": "For the canyon, badly"
+    },
+    {
+      "car": "toyota_supra",
+      "note": "Combo abuse"
+    }
+  ],
+  "links": {
+    "Discord": "https://discord.com/users/0000",
+    "YouTube": "https://youtube.com/@example"
+  }
+}

@@ -57,11 +57,34 @@ export function titleCase(value) {
   return String(value || "").replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// Car ids are content-manager slugs. Strip the pack prefixes, expand the common
+// abbreviations, drop the trim noise: "Volkswagen Golf R".
+const CAR_FIX = [
+  [/^nohesituned_/, ""],
+  [/^nohesi_/, ""],
+  [/^ks_/, ""],
+  [/_mk\d+$/, ""],
+  [/_r_(?=\w)/, " "],
+  [/\bvolkswagen\b/i, "VW"],
+  [/\bgolf\b/i, "Golf"],
+  [/\bdodge_viper\b/i, "Viper"],
+  [/\bnissan_gtr\b/i, "GT-R"],
+  [/\bporsche_911\b/i, "911"],
+  [/\bchevrolet_corvette\b/i, "Corvette"],
+  [/\btoyota_supra\b/i, "Supra"],
+  [/\bhonda_s2000\b/i, "S2000"],
+  [/\bbmw_m\d\b/i, (m) => m[0].toUpperCase()],
+  [/\bbmw\b/i, "BMW"],
+  [/\baudi_rs(\d)\b/i, (m) => `RS${m[1]}`],
+];
+
 export function carLabel(id) {
-  return String(id || "")
-    .replace(/^nohesi_/, "")
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  let value = String(id || "");
+  for (const [pattern, replacement] of CAR_FIX) {
+    value = typeof replacement === "function" ? value.replace(pattern, replacement) : value.replace(pattern, replacement);
+  }
+  value = value.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return value.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
 export function rankPill(rankName, tier) {
@@ -182,6 +205,34 @@ export function runRow(run, name) {
     <span class="chip chip--mute runrow__session">${esc(run.session)}</span>
   </span>
 </li>`;
+}
+
+export function spark(values, { height = 54, tone = "var(--accent)" } = {}) {
+  const clean = values.filter((v) => Number.isFinite(v) && v >= 0);
+  if (clean.length < 2) return "";
+  const max = Math.max(...clean, 1);
+  const min = Math.min(...clean, 0);
+  const span = (max - min) || 1;
+  const points = clean
+    .map((v, i) => `${((i / (clean.length - 1)) * 100).toFixed(2)},${(38 - ((v - min) / span) * 34).toFixed(2)}`)
+    .join(" ");
+  return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" height="${height}"
+    role="img" aria-label="Score trend over recent runs">
+    <polygon fill="${tone}" opacity="0.14" points="0,40 ${points} 100,40"/>
+    <polyline fill="none" stroke="${tone}" stroke-width="1.4" stroke-linejoin="round" points="${points}"/>
+  </svg>`;
+}
+
+export function bars(pairs, { height = 96 } = {}) {
+  const max = Math.max(1, ...pairs.map(([, v]) => v));
+  const cols = pairs
+    .map(
+      ([label, value]) => `<div class="bars__col" title="${esc(label)}">
+      <span class="bars__bar" style="--h:${Math.max(4, (value / max) * 100).toFixed(1)}%"></span>
+      <span class="bars__cap">${esc(label)}</span></div>`
+    )
+    .join("");
+  return `<div class="bars bars--labelled" style="height:${height}px">${cols}</div>`;
 }
 
 export function empty(title, body = "", action = "") {

@@ -6,11 +6,11 @@ const LB = "https://leaderboard-06nkmjf5r0.nohesi.gg";
 const TTL = 120_000;
 const NAME_RE = /^[a-z0-9_.\-]{1,32}$/i;
 
+// Only maps that score count. Discovered from the board itself.
 export const MAPS = [
   ["shuto_revival_project_beta", "Shutoko Revival"],
-  ["nohesi_highway", "No Hesi Highway"],
-  ["la_canyons", "LA Canyons"],
   ["nohesi_415", "No Hesi 415"],
+  ["nohesi_110", "No Hesi 110"],
 ];
 
 export function mapName(id) {
@@ -98,6 +98,16 @@ export function cleanScore(row) {
     rankName: String(ranking.rank_name || ""),
     mode: String(row.mode || "solo"),
     prox: Number(row.prox_time) || 0,
+    proxCombo: Number(row.prox_combo) || 0,
+    tyre: String(row.tyre_compound || ""),
+    camera: String(row.camera_type || ""),
+    input: String(row.input || ""),
+    lives: Number(row.lives_left) || 0,
+    individual: Number(row.individual_score) || 0,
+    certifiedRank: row.certified_rank == null ? "" : String(row.certified_rank),
+    server: String(row.server_name || ""),
+    traffic: String(row.traffic_type || ""),
+    updated: String(row.updated_at || ""),
     lives: Number(row.lives_left) || 0,
     memberCount: Array.isArray(row.team) ? row.team.length : 0,
     team: teamMembers(row),

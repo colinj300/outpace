@@ -1,13 +1,25 @@
 import { profile as lbProfile, playerOnMap, playerHistory, MAPS, mapName } from "../_lib/nohesi.js";
 import { recentRuns, profileRow, stats, bestCurve } from "../_lib/db.js";
-import { layout, html, esc, num, compact, km, clock, dateLabel, runRow, empty, avatar, rankPill, errorPage } from "../_lib/html.js";
+import {
+  layout, html, esc, num, compact, clock, dateLabel, runRow, empty, avatar, rankPill, errorPage, spark, bars, carLabel,
+} from "../_lib/html.js";
 
-function table(rows) {
-  const body = rows
-    .filter(([, value]) => value !== "" && value != null)
-    .map(([label, value]) => `<div class="stat"><dt class="stat__label">${esc(label)}</dt><dd class="stat__value num">${value}</dd></div>`)
-    .join("");
-  return `<dl class="statgrid statgrid--tight">${body}</dl>`;
+function tally(rows, key) {
+  const counts = new Map();
+  for (const row of rows) {
+    const value = String(row[key] || "").trim();
+    if (!value) continue;
+    counts.set(value, (counts.get(value) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+function taglist(pairs, limit = 6) {
+  if (!pairs.length) return "";
+  return `<ul class="taglist">${pairs
+    .slice(0, limit)
+    .map(([label, count]) => `<li><span>${esc(label)}</span><small>×${count}</small></li>`)
+    .join("")}</ul>`;
 }
 
 export async function onRequestGet({ env, params }) {
@@ -16,7 +28,10 @@ export async function onRequestGet({ env, params }) {
   const found = await lbProfile(env, name);
   if (!found && !local) return errorPage(404, "Nobody by that name", "Check the spelling, or look on the rankings.");
 
-  const history = (await playerHistory(env, name, 100)).filter((row) => row.name === name || row.team.some((m) => m.name === name));
+  const history = (await playerHistory(env, name, 100))
+    .filter((row) => row.name === name || row.team.some((m) => m.name === name))
+    .sort((a, b) => String(a.created).localeCompare(String(b.created)));
+
   const perMap = [];
   for (const [id] of MAPS) {
     const row = await playerOnMap(env, name, id);
@@ -24,7 +39,7 @@ export async function onRequestGet({ env, params }) {
   }
 
   const display = (found && found.name) || (local && local.display) || name;
-  const ours = await recentRuns(env, name, 30);
+  const ours = await recentRuns(env, name, 20);
   const totals = await stats(env, name);
   const accent = local ? local.accent : 343;
   const shareable = [];
@@ -32,9 +47,7 @@ export async function onRequestGet({ env, params }) {
     if (await bestCurve(env, name, id)) shareable.push([id, label]);
   }
 
-  // aggregates across everything they have scored
   const bestOf = (key) => history.reduce((max, row) => Math.max(max, Number(row[key]) || 0), 0);
-  const sumOf = (key) => history.reduce((total, row) => total + (Number(row[key]) || 0), 0);
   const teamRuns = history.filter((row) => row.mode === "team");
   const partners = new Map();
   for (const row of teamRuns) {
@@ -43,36 +56,38 @@ export async function onRequestGet({ env, params }) {
       partners.set(member.name, (partners.get(member.name) || 0) + 1);
     }
   }
-  const partnersSorted = [...partners.entries()].sort((a, b) => b[1] - a[1]);
+  const partnerList = [...partners.entries()].sort((a, b) => b[1] - a[1]);
+  const speeds = history.map((row) => row.speed).filter((v) => v > 0);
   const cars = new Set(history.map((row) => row.car).filter(Boolean));
-  const dates = history.map((row) => row.created).filter(Boolean).sort();
 
   const headline = found
     ? `<p class="hero__figure"><span class="hero__figure-value num">${num(found.position)}</span>
        <span class="hero__figure-label">global · of ${compact(found.total)}</span></p>`
     : "";
 
-  const mapCards = perMap
-    .map(
-      (row) => `<li class="card combo" data-reveal>
-      <p class="kicker">${esc(mapName(row.map))}</p>
-      <p class="combo__best num">${compact(row.score)}</p>
-      <p class="combo__sub">#${num(row.position)} of ${compact(row.total)} · ${esc(row.car)}</p>
-      <p class="combo__sub">${esc(num(row.distance))} km · ${esc(row.speed)} km/h · ${esc(num(row.passed))} passed</p>
-      ${rankPill(row.rankName, row.tier)}
-    </li>`
-    )
-    .join("");
+  const mapBars = perMap.length
+    ? bars(perMap.slice().sort((a, b) => b.score - a.score).map((row) => [mapName(row.map), row.score]), { height: 92 })
+    : empty("No scored maps.");
 
-  const partnerList = partnersSorted.length
-    ? `<ul class="partners">${partnersSorted
-        .slice(0, 12)
-        .map(
-          ([partner, count]) =>
-            `<li><a href="/u/${encodeURIComponent(partner)}">@${esc(partner)}</a><small>${count} team run${count === 1 ? "" : "s"}</small></li>`
-        )
-        .join("")}</ul>`
-    : empty("No team runs recorded.");
+  const formChart = history.length > 1
+    ? spark(history.map((row) => row.score), { height: 92 })
+    : empty("Not enough runs for a trend yet.");
+
+  const range = speeds.length
+    ? (() => {
+        const max = Math.max(...speeds);
+        const min = Math.min(...speeds);
+        const avg = Math.round(speeds.reduce((a, b) => a + b, 0) / speeds.length);
+        const at = (v) => ((v - min) / Math.max(1, max - min)) * 100;
+        return `<div class="rangebar" role="img" aria-label="Average speed ${avg} kilometres per hour">
+          <span class="rangebar__fill" style="left:${at(min).toFixed(1)}%;width:${Math.max(2, at(max) - at(min)).toFixed(1)}%"></span>
+          <span class="rangebar__mark" style="left:${at(avg).toFixed(1)}%"></span>
+        </div>
+        <p class="rangebar__cap"><span>${num(min)}</span><b>${num(avg)} avg</b><span>${num(max)}</span></p>`;
+      })()
+    : "";
+
+  const recent = history.slice(-10).reverse();
 
   const body = `
 <header class="hero" data-reveal>
@@ -94,40 +109,54 @@ export async function onRequestGet({ env, params }) {
   <p class="share-out" id="share-out" hidden></p>
 </header>
 
-<section class="section">
-  <div class="section__head"><h2 class="section__title">On the record</h2>
-    <div class="section__meta"><span class="section__note">${num(history.length)} leaderboard runs, ${
-      dates.length ? `first ${esc(dateLabel(dates[0]))}` : "none"
-    }${dates.length > 1 ? `, latest ${esc(dateLabel(dates[dates.length - 1]))}` : ""}</span></div></div>
-  ${table([
-    ["Best score", compact(bestOf("score"))],
-    ["Furthest run", `${num(bestOf("distance"))} km`],
-    ["Longest run", clock(bestOf("time"))],
-    ["Fastest average", `${num(bestOf("speed"))} km/h`],
-    ["Most cars passed", num(bestOf("passed"))],
-    ["Best combo", (() => {
-      const best = history.reduce((max, row) => Math.max(max, Number(row.combo) || 0), 0);
-      return best > 1 ? `${(best / 1000).toFixed(1)}K` : "—";
-    })()],
-    ["Closest pass", (() => {
-      const prox = history.map((row) => Number(row.prox)).filter((value) => value > 0);
-      return prox.length ? `${(Math.min(...prox) / 1000).toFixed(2)} s` : "—";
-    })()],
-    ["Total distance", `${num(sumOf("distance"))} km`],
-    ["Team runs", num(teamRuns.length)],
-    ["Cars used", num(cars.size)],
-    ["Maps played", num(new Set(history.map((row) => row.map)).size)],
-    ["Best position", num(bestOf("position"))],
-  ])}
-</section>
+<div class="grid grid--2">
+  <section class="section panel">
+    <div class="section__head"><h2 class="section__title">Pace over time</h2>
+      <div class="section__meta"><span class="section__note">${num(history.length)} scored run${history.length === 1 ? "" : "s"} · ${num(cars.size)} car${cars.size === 1 ? "" : "s"}</span></div></div>
+    ${formChart}
+  </section>
+  <section class="section panel">
+    <div class="section__head"><h2 class="section__title">Bests by map</h2>
+      <div class="section__meta"><span class="section__note">highest score first</span></div></div>
+    ${mapBars}
+  </section>
+</div>
 
-${mapCards ? `<section class="section"><div class="section__head"><h2 class="section__title">Bests by map</h2></div>
-  <ul class="grid grid--cards">${mapCards}</ul></section>` : ""}
+<section class="section panel">
+  <div class="section__head"><h2 class="section__title">How they run</h2>
+    <div class="section__meta"><span class="section__note">${teamRuns.length ? `${num(teamRuns.length)} team run${teamRuns.length === 1 ? "" : "s"}` : "solo only"}</span></div></div>
+  ${range}
+  <div class="cols">
+    <div><p class="kicker">Tyre</p>${taglist(tally(history, "tyre"))}</div>
+    <div><p class="kicker">Camera</p>${taglist(tally(history, "camera"))}</div>
+    <div><p class="kicker">Input</p>${taglist(tally(history, "input"))}</div>
+    <div><p class="kicker">Map</p>${taglist(tally(history, "map").map(([k, v]) => [mapName(k), v]))}</div>
+  </div>
+</section>
 
 <section class="section">
   <div class="section__head"><h2 class="section__title">Team</h2>
     <div class="section__meta"><span class="section__note">Proximity runs score for both drivers</span></div></div>
-  ${partnerList}
+  ${partnerList.length
+    ? `<ul class="partners">${partnerList
+        .slice(0, 12)
+        .map(([partner, count]) => `<li><a href="/u/${encodeURIComponent(partner)}">@${esc(partner)}</a><small>${count} run${count === 1 ? "" : "s"}</small></li>`)
+        .join("")}</ul>`
+    : empty("No team runs recorded.")}
+</section>
+
+<section class="section">
+  <div class="section__head"><h2 class="section__title">Latest scored runs</h2></div>
+  <ul class="feedline">${recent
+    .map(
+      (row) => `<li>
+      <span class="feedline__when">${esc(dateLabel(row.created))}</span>
+      <span class="feedline__car">${esc(carLabel(row.car))}</span>
+      <span class="feedline__map">${esc(mapName(row.map))}${row.mode === "team" ? " · team" : ""}</span>
+      <span class="feedline__score">${compact(row.score)}</span>
+    </li>`
+    )
+    .join("")}</ul>
 </section>
 
 <section class="section">

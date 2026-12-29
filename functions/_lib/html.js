@@ -1,6 +1,12 @@
 // Server-rendered pages. Same classes as the static site.
 
-import { mapName, rankTone } from "./nohesi.js";
+import { mapName, rankTone, teamMembers } from "./nohesi.js";
+
+let STAMP = "dev";
+
+export function setStamp(value) {
+  if (value) STAMP = String(value).slice(0, 12);
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -88,9 +94,9 @@ export function layout(title, body, { description = "", accent = 343 } = {}) {
 <meta property="og:site_name" content="Outpace">
 <meta property="og:title" content="${full}">
 <meta property="og:description" content="${esc(description || "Live No Hesi score against your personal best.")}">
-<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/style.css?v=${STAMP}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<script src="/assets/app.js" defer></script>
+<script src="/assets/app.js?v=${STAMP}" defer></script>
 </head>
 <body style="--hue:${Number(accent) || 158}">
 <a class="skip" href="#main">Skip to content</a>
@@ -119,18 +125,29 @@ export function avatar(pfp, name, size = 64) {
 
 export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
   const share = Math.max(2, Math.round((row.score / Math.max(1, top)) * 100));
+  const partners = (row.team || teamMembers(row)).filter((m) => m.name && m.name !== row.name);
+  const team = partners.length
+    ? `<span class="lbrow__team">TEAM${
+        partners
+          .map(
+            (m) => ` <a href="/u/${encodeURIComponent(m.name)}">${esc(m.name)}</a>`
+          )
+          .join("")
+      }</span>`
+    : "";
   return `<li class="lbrow" style="--rank:${rankTone(row.rankName)}">
   <span class="lbrow__pos"><b>${place || row.position}</b><small>#${num(row.position)}</small></span>
-  <a class="lbrow__who" href="/u/${encodeURIComponent(row.name)}">
-    <span class="lbrow__face">${avatar(row.pfp, row.name, 34)}</span>
+  <div class="lbrow__who">
+    <a class="lbrow__face" href="/u/${encodeURIComponent(row.name)}">${avatar(row.pfp, row.name, 34)}</a>
     <span class="lbrow__meta">
-      <span class="lbrow__name">${esc(row.name)}</span>
+      <a class="lbrow__name" href="/u/${encodeURIComponent(row.name)}">${esc(row.name)}</a>
       <span class="lbrow__car">${esc(carLabel(row.car))}${showMap ? ` · ${esc(mapName(row.map))}` : ""}${
         row.distance ? ` · ${num(row.distance)} km` : ""
       }</span>
+      ${team}
       ${rankPill(row.rankName, row.tier)}
     </span>
-  </a>
+  </div>
   <span class="lbrow__score">
     <span class="lbrow__bar" style="--w:${share}%"></span>
     <b>${compact(row.score)}</b>

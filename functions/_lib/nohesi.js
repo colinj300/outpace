@@ -10,11 +10,13 @@ export const MAPS = [
   ["shuto_revival_project_beta", "Shutoko Revival"],
   ["nohesi_highway", "No Hesi Highway"],
   ["la_canyons", "LA Canyons"],
+  ["nohesi_415", "No Hesi 415"],
 ];
 
 export function mapName(id) {
   const found = MAPS.find(([key]) => key === id);
-  return found ? found[1] : id.replace(/_/g, " ");
+  if (found) return found[1];
+  return String(id || "").replace(/^nohesi_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export async function lb(path, env, ttl = TTL) {
@@ -75,7 +77,7 @@ export function normaliseName(value) {
 
 // Their rows are rich; keep only what the site shows, and coerce types.
 export function cleanScore(row) {
-  if (!row || !row.nohesi_name) return null;
+  if (!row) return null;
   const ranking = row.ranking || {};
   return {
     name: String(row.nohesi_name),
@@ -94,6 +96,11 @@ export function cleanScore(row) {
     position: Number(ranking.position || row.rank_position) || 0,
     percentile: Number(ranking.percentile ?? row.percentile) || 0,
     rankName: String(ranking.rank_name || ""),
+    mode: String(row.mode || "solo"),
+    prox: Number(row.prox_time) || 0,
+    lives: Number(row.lives_left) || 0,
+    memberCount: Array.isArray(row.team) ? row.team.length : 0,
+    team: teamMembers(row),
     tier: Number(ranking.tier) || 0,
     total: Number(ranking.total_players || row.total_players) || 0,
   };
@@ -127,6 +134,25 @@ export async function playerOnMap(env, name, map) {
 }
 
 // The ladder reads like the board's own colours, not ours.
+// Team rows carry the whole team; keep the shapes we render.
+export function teamMembers(row) {
+  if (!Array.isArray(row && row.team)) return [];
+  return row.team
+    .filter((m) => m && (m.nohesi_name || m.steam_name))
+    .map((m) => ({
+      name: String(m.nohesi_name || ""),
+      steam: String(m.steam_name || ""),
+      pfp: String(m.nohesi_pfp || m.steam_pfp || ""),
+    }));
+}
+
+// Everything a player has scored, across maps and modes.
+export async function playerHistory(env, name, limit = 100) {
+  const res = await lb(`/scores?name=${encodeURIComponent(name)}&limit=${limit}`, env);
+  const rows = (res.data && res.data.data) || [];
+  return rows.map(cleanScore).filter(Boolean);
+}
+
 export function rankTone(rankName) {
   const key = String(rankName || "").toLowerCase();
   const tones = {

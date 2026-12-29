@@ -23,6 +23,20 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "site"
 ASSETS = ROOT / "assets"
 
+RESPONSIVE_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>responsive check</title>
+<style>
+body{margin:0;background:#05070a;display:flex;gap:16px;padding:16px;align-items:flex-start;font:12px system-ui;color:#788}
+figure{margin:0;display:grid;gap:6px}
+iframe{border:1px solid #222;display:block}
+.narrow iframe{width:390px;height:800px}
+.mid iframe{width:700px;height:800px}
+</style></head><body>
+<figure class="narrow"><figcaption>390 px</figcaption><iframe src="index.html" title="dashboard at 390"></iframe></figure>
+<figure class="mid"><figcaption>700 px</figcaption><iframe src="runs.html" title="runs at 700"></iframe></figure>
+</body></html>
+"""
+
 EMPTY_PROFILE = {
     "name": "New driver",
     "handle": "driver",
@@ -124,6 +138,8 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
                data.car(best.get("car", "")) if best.get("car") else "",
                data.track(best.get("track", "")) if best.get("track") else "",
                handle, best.get("delta"), profile.get("accent", 158))
+
+    write(out / "_responsive.html", RESPONSIVE_PAGE)
 
     # extras
     write(out / "robots.txt", "User-agent: *\nAllow: /\n")

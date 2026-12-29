@@ -299,6 +299,66 @@
     });
   });
 
+  /* ------------------------------------------------------------- stagger -- */
+
+  $$(".runlist, .badges, .cal, .shelf, .plainlist").forEach((container) => {
+    Array.from(container.children).forEach((child, i) => {
+      child.style.setProperty("--i", String(Math.min(i, 14)));
+    });
+  });
+
+  /* ------------------------------------------------------------ parallax -- */
+
+  const wide = window.matchMedia("(min-width: 781px)");
+  const heroFigure = $(".hero__figure");
+  if (heroFigure && wide.matches && !reduced) {
+    let queued = false;
+    const drift = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        const value = Math.min(16, window.scrollY * 0.06);
+        document.documentElement.style.setProperty("--py", value.toFixed(2));
+        queued = false;
+      });
+    };
+    window.addEventListener("scroll", drift, { passive: true });
+  }
+
+  /* --------------------------------------------------------------- bursts -- */
+
+  function burst() {
+    const host = $("[data-pb]");
+    if (!host || reduced) return;
+    const field = document.createElement("div");
+    field.className = "burst";
+    field.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 18; i += 1) {
+      const fleck = document.createElement("i");
+      const angle = Math.random() * Math.PI * 2;
+      const reach = 60 + Math.random() * 220;
+      fleck.style.setProperty("--dx", `${Math.cos(angle) * reach}px`);
+      fleck.style.setProperty("--dy", `${Math.sin(angle) * reach * 0.7}px`);
+      fleck.style.setProperty("--rot", `${Math.random() * 540 - 270}deg`);
+      fleck.style.setProperty("--sc", String(0.4 + Math.random()));
+      fleck.style.setProperty("--delay", `${i * 12}ms`);
+      fleck.style.opacity = String(0.5 + Math.random() * 0.5);
+      if (i % 3 === 0) fleck.style.background = "var(--accent-2)";
+      field.append(fleck);
+    }
+    host.append(field);
+    setTimeout(() => field.remove(), 2000);
+  }
+
+  /* ---------------------------------------------------------- curve glow -- */
+
+  $$(".curveblock").forEach((block) => {
+    block.setAttribute("data-live", "");
+    const done = () => block.removeAttribute("data-live");
+    block.addEventListener("animationend", done, { once: true });
+    setTimeout(done, 1800);
+  });
+
   /* ------------------------------------------------------- progress, top -- */
 
   const progressBar = $(".progress span");
@@ -318,6 +378,7 @@
 
   window.addEventListener("scroll", onScroll, { passive: true });
   onScroll();
+  if (document.querySelector("[data-pb]")) setTimeout(burst, 320);
 
   /* --------------------------------------------------------------- scales -- */
 

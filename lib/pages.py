@@ -378,7 +378,7 @@ def run_page(data, run, index) -> str:
         pager.append(f'<a rel="next" href="{href(next_run)}">{esc(date_label(next_run.get("ts")))} →</a>')
 
     body = f"""
-<article class="runpage" style="--card-hue:{hue_for(run.get('car') or '')}">
+<article class="runpage" style="--card-hue:{hue_for(run.get('car') or '')}"{ ' data-pb' if run.get('pb') else '' }>
   <header class="pagehead pagehead--tinted" data-reveal>
     <p class="crumbs"><a href="runs.html">Runs</a><span class="dot" aria-hidden="true"></span>
       <time datetime="{esc(run.get('ts'))}">{esc(date_label(run.get('ts')))} {esc(time_label(run.get('ts')))}</time></p>

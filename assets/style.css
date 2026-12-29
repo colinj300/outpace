@@ -1047,7 +1047,7 @@ a.tag:hover, .tag:hover { color: var(--ink-2); border-color: var(--line-2); }
 
 /* -------------------------------------------------------------- run page -- */
 
-.runpage { display: grid; gap: var(--s-5); }
+.runpage { position: relative; display: grid; gap: var(--s-5); }
 .runpage__peak { font: 700 clamp(52px, 9vw, 116px) / 0.92 var(--mono); letter-spacing: -0.06em; }
 .runpage__peak small { font-size: 0.22em; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-4); }
 .runpage__where { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; font-size: var(--t-5); color: var(--ink-2); }
@@ -1139,9 +1139,15 @@ details.disclose td + td { color: var(--ink-2); text-align: right; }
   .stat { padding: var(--s-3) var(--s-4) var(--s-4); }
 }
 
+@media (max-width: 560px) {
+  .topbar__handle { display: none; }
+  .brand { font-size: 12px; letter-spacing: 0.16em; }
+}
+
 @media (max-width: 780px) {
   .topbar { flex-wrap: wrap; gap: var(--s-2); }
-  .nav { order: 3; width: 100%; margin-left: 0; overflow-x: auto; flex-wrap: nowrap; }
+  .nav { order: 3; width: 100%; margin-left: 0; flex-wrap: wrap; gap: 2px; }
+  .nav a { padding: var(--s-2); font-size: var(--t-2); }
   .topbar__handle { margin-left: auto; padding-left: 0; border-left: 0; }
   main { padding-top: var(--s-5); }
   .runrow__main { grid-template-columns: 1fr auto; row-gap: var(--s-1); }
@@ -1149,6 +1155,7 @@ details.disclose td + td { color: var(--ink-2); text-align: right; }
   .runrow__nums { padding: 0 var(--s-4) var(--s-4); justify-content: flex-start; }
   .runrow { flex-wrap: wrap; }
   .hero { padding: var(--s-5); }
+  .hero__bio { font-size: var(--t-4); }
   .filters { grid-template-columns: 1fr; }
   .section__head { flex-direction: column; align-items: flex-start; }
   .section__meta { margin-left: 0; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
@@ -1167,6 +1174,109 @@ details.disclose td + td { color: var(--ink-2); text-align: right; }
   .curve__line { stroke: #0a6; filter: none; }
 }
 
+
+
+/* ============================================================== motion == */
+
+/* cross-document fade, Chromium only, ignored elsewhere */
+@view-transition { navigation: auto; }
+.brand { view-transition-name: brand; }
+::view-transition-old(root) { animation: vt-out 160ms var(--ease) both; }
+::view-transition-new(root) { animation: vt-in 280ms var(--ease) both; }
+@keyframes vt-out { to { opacity: 0; transform: scale(0.995); } }
+@keyframes vt-in { from { opacity: 0; transform: scale(1.005); } }
+
+/* rows and tiles arrive in a short wave */
+.runrow, .badge, .combo, .shelf__item, .cal__cell, .plainlist li {
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+
+/* primary buttons get a slow sheen on hover */
+.btn { position: relative; overflow: hidden; }
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, #ffffff66 46%, transparent 68%);
+  transform: translateX(-120%);
+  transition: transform 620ms var(--ease);
+  pointer-events: none;
+}
+.btn:hover::after { transform: translateX(120%); }
+
+/* the avatar turns, very slowly */
+.avatar::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px dashed hsl(var(--hue) 80% 70% / 0.38);
+  animation: orbit 34s linear infinite;
+}
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+/* hero figure drifts with the page */
+.hero__figure { transform: translate3d(0, calc(var(--py, 0) * -1px), 0); will-change: transform; }
+
+/* chase meter breathes at its head */
+.chase__meter span { position: relative; }
+.chase__meter span::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  filter: blur(3px);
+  animation: breathe 2.6s ease-in-out infinite;
+}
+@keyframes breathe { 50% { opacity: 0.25; transform: scale(0.7); } }
+
+/* a fresh best lands with a hit */
+[data-pb] .runpage__peak { animation: peak-hit 900ms var(--ease) both; }
+@keyframes peak-hit {
+  0% { opacity: 0; transform: scale(0.94); letter-spacing: 0.02em; }
+  55% { opacity: 1; transform: scale(1.012); }
+  100% { opacity: 1; transform: none; letter-spacing: -0.06em; }
+}
+
+.burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.burst i {
+  position: absolute;
+  left: 34%;
+  top: 16%;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  animation: fleck 1500ms var(--ease) var(--delay, 0ms) both;
+}
+@keyframes fleck {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+  70% { opacity: 0.9; }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
+  }
+}
+
+/* toast arrives with a little overshoot */
+.toast[data-show] { animation: toast-in 380ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes toast-in {
+  from { transform: translate(-50%, 150%); opacity: 0; }
+}
+
+/* curve head glows while drawing */
+.curveblock[data-live] .curve__line { filter: drop-shadow(0 0 10px var(--accent-edge)); }
+
+/* card hover: nudge the whole card, not just its border */
+.combo:hover .combo__best, .spotlight:hover .spotlight__peak { transform: translateY(-1px); }
+.combo__best, .spotlight__peak { transition: transform var(--med) var(--ease); }
+
 /* -------------------------------------------------------- reduced motion -- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1178,6 +1288,10 @@ details.disclose td + td { color: var(--ink-2); text-align: right; }
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+  .avatar::before { animation: none; }
+  .chase__meter span::after { animation: none; }
+  .burst { display: none; }
+  .hero__figure { transform: none; }
 }
 
 
@@ -1295,6 +1409,11 @@ figure { margin: 0; }
 .plainlist li { font-size: var(--t-3); color: var(--ink-2); }
 .plainlist a { font-family: var(--mono); font-size: var(--t-2); }
 .plainlist a:hover { color: var(--accent); }
+
+@media (max-width: 560px) {
+  .topbar__handle { display: none; }
+  .brand { font-size: 12px; letter-spacing: 0.16em; }
+}
 
 @media (max-width: 780px) {
   .hero__id { flex-wrap: wrap; }

@@ -5,3 +5,7 @@ __pycache__/
 outpace-backup.txt
 .DS_Store
 
+
+.wrangler/
+node_modules/
+

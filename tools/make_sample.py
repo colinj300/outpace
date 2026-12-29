@@ -78,10 +78,13 @@ def curve(peak, duration, k, rng):
     out = []
     t = 0.0
     dist = 0.0
+    high = 0.0
     while t < duration:
         shaped = (t / duration) ** k
-        noise = 1 + rng.uniform(-0.025, 0.025)
-        out.append({"d": round(dist, 1), "t": round(t, 2), "s": round(max(0.0, peak * shaped * noise), 1)})
+        noise = 1 + rng.uniform(-0.020, 0.020)
+        value = max(high, peak * shaped * noise) if t > 0 else 0.0
+        high = value
+        out.append({"d": round(dist, 1), "t": round(t, 2), "s": round(value, 1)})
         step = rng.uniform(0.75, 1.35)
         t += step
         dist += rng.uniform(38, 62) * step

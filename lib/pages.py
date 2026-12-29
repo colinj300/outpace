@@ -104,7 +104,7 @@ def run_row(run, data, *, show_car=True, show_track=True) -> str:
   </a>
   <span class="runrow__nums">
     {render.number(run.get('peak'), 'runrow__peak')}
-    {render.pct_chip(run.get('pct'))}
+    {render.pct_chip(run.get('pct')) if run.get("prior") else '<span class="chip chip--mute">first</span>'}
     <span class="chip chip--mute runrow__session">{esc(session)}</span>
     {' '.join(flags)}
   </span>
@@ -314,7 +314,7 @@ def run_page(data, run, index) -> str:
     <p class="runpage__where">{esc(data.car(run.get('car')))} <span class="dot" aria-hidden="true"></span>
       {esc(data.track(run.get('track')))} <span class="dot" aria-hidden="true"></span> {esc(session.title())}</p>
     <p class="runpage__chips">
-      {render.pct_chip(run.get('pct'))}
+      {render.pct_chip(run.get('pct')) if run.get("prior") else '<span class="chip chip--mute">first</span>'}
       {' '.join(flags)}
       {tags}
     </p>

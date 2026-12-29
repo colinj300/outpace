@@ -168,7 +168,8 @@ def badge_tile(key, name, desc, earned, progress) -> str:
 
 
 def section(title, body, note="", ident="") -> str:
-    head = f'<p class="section__note">{esc(note)}</p>' if note else ""
+    """`note` may carry markup; callers pass plain text or a single link."""
+    head = f'<p class="section__note">{note}</p>' if note else ""
     id_attr = f' id="{esc(ident)}"' if ident else ""
     return (
         f'<section class="section"{id_attr}><h2 class="section__title">{esc(title)}</h2>'

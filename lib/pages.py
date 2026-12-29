@@ -661,7 +661,7 @@ def styleguide(data) -> str:
 <section class="section">
   <div class="section__head"><h2 class="section__title">Data display</h2></div>
   {render.loss_strip([-12, -6, -2, 0, 3, 8, 14, 9, 4, -2])}
-  {render.bars([62, 74, 88, 71, 95, 80], ["a", "b", "c", "d", "e", "f"], 90)}
+  <div style="max-width:520px">{render.bars([62, 74, 88, 71, 95, 80], ["a", "b", "c", "d", "e", "f"], 90)}</div>
 </section>
 """
     return body

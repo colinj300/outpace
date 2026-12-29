@@ -29,7 +29,7 @@ export async function onRequestGet() {
 </section>
 
 <p class="notfound__actions">
-  <a class="btn" href="/download/outpace-4.4.zip" download>Download Outpace 4.4</a>
+  <a class="btn" href="/download/outpace-4.5.zip" download>Download Outpace 4.5</a>
   <a class="btn btn--ghost" href="/rankings">Look at the rankings first</a>
 </p>`;
 

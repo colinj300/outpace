@@ -49,8 +49,14 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def page(out: Path, profile: dict, title: str, ident: str, body: str, description="") -> None:
-    write(out, render.layout(profile, title, body, page_id=ident, description=description))
+BUILD_NOTE = "generated"
+
+
+def page(out: Path, profile: dict, title: str, ident: str, body: str, description="", og="") -> None:
+    """Pages live flat in the site root, so every reference is root-relative."""
+    image = f"{model.host()}/{og}" if og else ""
+    write(out, render.layout(profile, title, body, page_id=ident, description=description,
+                             og_image=image, auto_note=BUILD_NOTE))
 
 
 def build(data_dir: Path, out: Path, host: str = "") -> dict:
@@ -81,22 +87,25 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
 
     profile = data.profile
     handle = profile.get("handle") or "driver"
+    global BUILD_NOTE
+    BUILD_NOTE = f"{len(data.runs)} runs, {model.date_label(data.runs[-1]['ts']) if data.runs else 'no data'}"
 
     # pages
-    page(out / "index.html", profile, "", "index", pages.dashboard(data))
+    page(out / "index.html", profile, "", "index", pages.dashboard(data), og=f"cards/{handle}-og.png")
     page(out / "runs.html", profile, "Every run", "runs", pages.runs_page(data))
     page(out / "garage.html", profile, "Garage", "garage", pages.garage(data))
     page(out / "tracks.html", profile, "Roads", "tracks", pages.tracks(data))
     page(out / "badges.html", profile, "Badges", "badges", pages.badges(data))
-    page(out / "card.html", profile, "Driver card", "card", pages.card_page(data))
+    page(out / "card.html", profile, "Driver card", "card", pages.card_page(data), og=f"cards/{handle}-og.png")
     page(out / "about.html", profile, "About", "about", pages.about(data))
+    page(out / "styleguide.html", profile, "Styleguide", "styleguide", pages.styleguide(data))
 
     run_paths = []
     for index, run in enumerate(data.runs):
         name = f"run-{run['slug']}.html"
         description = f"{model.fmt(run.get('peak'))} points in {data.car(run.get('car'))} on {data.track(run.get('track'))}"
         page(out / name, profile, f"{model.fmt(run.get('peak'))} · {data.car(run.get('car'))}", "run",
-             pages.run_page(data, run, index), description)
+             pages.run_page(data, run, index), description, og=f"cards/run-{run['slug']}.png")
         run_paths.append((run, name))
 
     # cards: every best, plus the newest handful, so links preview properly
@@ -120,7 +129,7 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
     write(out / "robots.txt", "User-agent: *\nAllow: /\n")
     write(out / ".nojekyll", "")
     write(out / "sitemap.xml", sitemap(run_paths).replace("{HOST}", model.host()))
-    write(out / "404.html", render.layout(profile, "Not found", pages.about(data), page_id="404"))
+    page(out / "404.html", profile, "Nothing at this address", "404", pages.not_found(data))
 
     return {"pages": len(run_paths) + 7, "cards": len(made), "runs": len(data.runs)}
 

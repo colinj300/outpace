@@ -48,6 +48,23 @@ if the site is unlisted. `data/profile.json` has `"public": false` for the
 unlisted case — it hides the profile from `index.html` navigation, it does not
 hide the repo.
 
+## Design
+
+`assets/style.css` is the whole design system: tokens for colour, type, spacing
+and motion at the top, then components. `styleguide.html` renders the tokens and
+controls from the same CSS, so decisions are visible rather than folk memory.
+Nobody has to guess what a chip is for.
+
+House rules:
+
+- One hue from the profile drives every accent; everything else is neutral.
+- Every interactive element has hover, active and `:focus-visible` states.
+- Motion is decorative only and fully disabled under `prefers-reduced-motion`.
+- The page reads and works with JavaScript off; JS adds counting, filtering and
+  copy-to-clipboard, nothing essential.
+- Contrast targets 4.5:1 for body text. Avoid colour alone as a signal: pair it
+  with a sign or a word.
+
 ## Tests
 
     python -m pytest -q

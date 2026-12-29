@@ -165,7 +165,8 @@ def main(argv=None) -> int:
     runs.sort(key=lambda r: str(r.get("ts")))
 
     with_curve = sum(1 for r in fresh if r["curve"])
-    print(f"{len(fresh)} new runs ({with_curve} with a curve, {len(bests)} bests seen)")
+    plural = "" if len(fresh) == 1 else "s"
+    print(f"{len(fresh)} new run{plural} ({with_curve} with a curve, {len(bests)} bests seen)")
     if args.dry_run:
         for run in fresh[:10]:
             print(f"  {run['ts']}  {run['car']} @ {run['track']}  {run['peak']:.0f}")

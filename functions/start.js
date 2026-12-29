@@ -10,9 +10,9 @@ export async function onRequestGet() {
 </header>
 
 <ol class="steps">
-  <li><b>Install the overlay.</b> Drag the Outpace zip onto Content Manager and click Install,
-  then open it from the app list in game. First run offers a one-time setup that installs Python
-  for you.</li>
+  <li><b>Install the overlay.</b> Download it below, drag the zip onto Content Manager and click
+  Install, then open it from the app list in game. First run offers a one-time setup that
+  installs Python for you.</li>
   <li><b>Drive.</b> The panel needs a minute to find your score, then races you against your own
   best with splits and a ghost line.</li>
   <li><b>Pair the site.</b> Pace tab, "Publish to outpace.rip", type your No Hesi name. That is
@@ -28,7 +28,10 @@ export async function onRequestGet() {
   about your machine, no cookies, no analytics. Publishing pauses whenever you like.</p>
 </section>
 
-<p class="notfound__actions"><a class="btn" href="/rankings">Look at the rankings first</a></p>`;
+<p class="notfound__actions">
+  <a class="btn" href="/download/outpace-4.2.zip" download>Download Outpace 4.2</a>
+  <a class="btn btn--ghost" href="/rankings">Look at the rankings first</a>
+</p>`;
 
   return html(layout("Get the overlay", body));
 }

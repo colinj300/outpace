@@ -10,7 +10,8 @@ internal link or asset is missing, so a broken page never reaches a deploy.
 from __future__ import annotations
 
 import argparse
-import json
+import hashlib
+import os
 import re
 import shutil
 import sys
@@ -22,20 +23,6 @@ from lib.model import esc
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "site"
 ASSETS = ROOT / "assets"
-
-RESPONSIVE_PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>responsive check</title>
-<style>
-body{margin:0;background:#05070a;display:flex;gap:16px;padding:16px;align-items:flex-start;font:12px system-ui;color:#788}
-figure{margin:0;display:grid;gap:6px}
-iframe{border:1px solid #222;display:block}
-.narrow iframe{width:390px;height:800px}
-.mid iframe{width:700px;height:800px}
-</style></head><body>
-<figure class="narrow"><figcaption>390 px</figcaption><iframe src="index.html" title="dashboard at 390"></iframe></figure>
-<figure class="mid"><figcaption>700 px</figcaption><iframe src="runs.html" title="runs at 700"></iframe></figure>
-</body></html>
-"""
 
 EMPTY_PROFILE = {
     "name": "New driver",
@@ -50,11 +37,18 @@ EMPTY_PROFILE = {
     "pinned": {},
 }
 
-# Paths served by Workers Functions rather than files.
-FUNCTION_ROUTES = {
-    "", "/", "/join", "/login", "/logout", "/pair", "/settings", "/feed",
-    "/api/runs", "/api/me", "/api/devices",
-}
+HOST = "https://outpace.rip"
+
+# Pages that exist for search engines: the live site, never the demo.
+ROUTES = ["/", "/rankings", "/feed", "/start"]
+MAP_IDS = ["shuto_revival_project_beta", "nohesi_415", "nohesi_110"]
+
+# Paths served by Pages Functions rather than files.
+FUNCTION_ROUTES = {"", "/", *ROUTES, "/find", "/verify"}
+FUNCTION_PREFIXES = ("/u/", "/r/", "/p/", "/api/")
+
+ASSET_REF = re.compile(r'((?:href|src)="/?assets/(?:style\.css|app\.js))"')
+STAMP_FILE = ROOT / "functions" / "_lib" / "stamp.js"
 
 SLUG = re.compile(r"[^A-Za-z0-9_-]+")
 
@@ -66,7 +60,24 @@ def slug(value: str) -> str:
 
 def write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def asset_stamp(folder: Path = ASSETS) -> str:
+    """Ten characters that change when any asset does, and only then."""
+    digest = hashlib.sha256()
+    for file in sorted(p for p in folder.rglob("*") if p.is_file()):
+        digest.update(file.relative_to(folder).as_posix().encode() + b"\0")
+        data = file.read_bytes()
+        digest.update(len(data).to_bytes(8, "big") + data)
+    return digest.hexdigest()[:10]
+
+
+def write_stamp(stamp: str) -> None:
+    text = f'// Written by build.py: a hash of assets/. Do not edit.\nexport const STAMP = "{stamp}";\n'
+    # untouched when nothing changed, so a running dev server does not reload
+    if not STAMP_FILE.exists() or STAMP_FILE.read_text(encoding="utf-8") != text:
+        STAMP_FILE.write_text(text, encoding="utf-8", newline="\n")
 
 
 BUILD_NOTE = "generated"
@@ -85,9 +96,8 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
         data.profile = {**EMPTY_PROFILE, **data.profile}
     else:
         data.profile = dict(EMPTY_PROFILE)
-    if host:
-        import os
-        os.environ["OUTPACE_HOST"] = host
+    host = (host or os.environ.get("OUTPACE_HOST") or HOST).rstrip("/")
+    os.environ["OUTPACE_HOST"] = host
 
     stats.annotate(data.runs)
     for run in data.runs:
@@ -117,8 +127,8 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
     global BUILD_NOTE
     BUILD_NOTE = f"{len(data.runs)} runs, {model.date_label(data.runs[-1]['ts']) if data.runs else 'no data'}"
 
-    # pages
-    page(out / "index.html", profile, "", "index", pages.dashboard(data), og=f"cards/{handle}-og.png")
+    # A demo profile, kept out of search engines. "/" itself is a function.
+    page(out / "demo.html", profile, "Demo profile", "demo", pages.dashboard(data), og=f"cards/{handle}-og.png")
     page(out / "runs.html", profile, "Every run", "runs", pages.runs_page(data))
     page(out / "garage.html", profile, "Garage", "garage", pages.garage(data))
     page(out / "tracks.html", profile, "Roads", "tracks", pages.tracks(data))
@@ -152,21 +162,22 @@ def build(data_dir: Path, out: Path, host: str = "") -> dict:
                data.track(best.get("track", "")) if best.get("track") else "",
                handle, best.get("delta"), profile.get("accent", 158))
 
-    write(out / "_responsive.html", RESPONSIVE_PAGE)
-
     # extras
-    write(out / "robots.txt", "User-agent: *\nAllow: /\n")
-    write(out / ".nojekyll", "")
-    write(out / "sitemap.xml", sitemap(run_paths).replace("{HOST}", model.host()))
-    page(out / "404.html", profile, "Nothing at this address", "404", pages.not_found(data))
+    write(out / "robots.txt", f"User-agent: *\nDisallow: /api/\nDisallow: /verify\n\nSitemap: {host}/sitemap.xml\n")
+    write(out / "sitemap.xml", sitemap(host))
+    write(out / "404.html", render.site_page("Nothing at this address", pages.site_not_found()))
+    stamp = asset_stamp()
+    write_stamp(stamp)
+    for file in out.glob("*.html"):  # a cached stylesheet must not meet new markup
+        text = file.read_text(encoding="utf-8")
+        write(file, ASSET_REF.sub(rf'\1?v={stamp}"', text))
 
-    return {"pages": len(run_paths) + 7, "cards": len(made), "runs": len(data.runs)}
+    return {"pages": len(run_paths) + 9, "cards": len(made), "runs": len(data.runs)}
 
 
-def sitemap(paths) -> str:
-    urls = ["index.html", "runs.html", "garage.html", "tracks.html", "badges.html", "card.html", "about.html"]
-    urls += [name for _, name in paths]
-    body = "".join(f"  <url><loc>{{HOST}}/{esc(u)}</loc></url>\n" for u in urls)
+def sitemap(host: str) -> str:
+    urls = ROUTES + [f"/rankings?map={ident}" for ident in MAP_IDS]
+    body = "".join(f"  <url><loc>{esc(host + url)}</loc></url>\n" for url in urls)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
@@ -176,8 +187,6 @@ def sitemap(paths) -> str:
 
 def check_links(out: Path) -> list:
     """Every href/src that points inside the site must exist."""
-    import re
-
     broken = []
     pattern = re.compile(r'(?:href|src)="([^"#?][^"]*)"')
     for file in out.rglob("*.html"):
@@ -185,11 +194,11 @@ def check_links(out: Path) -> list:
         for ref in pattern.findall(text):
             if ref.startswith(("http://", "https://", "mailto:", "data:", "//")):
                 continue
-            route = ref.split("?")[0].rstrip("/")
-            if route in FUNCTION_ROUTES or route.startswith(("/u/", "/r/", "/api/")):
+            path = re.split(r"[?#]", ref)[0]
+            if path.rstrip("/") in FUNCTION_ROUTES or path.startswith(FUNCTION_PREFIXES):
                 continue
-                continue
-            target = (file.parent / ref.split("?", 1)[0]).resolve()
+            base = out if path.startswith("/") else file.parent
+            target = base / path.lstrip("/")
             if not target.exists():
                 broken.append(f"{file.relative_to(out)} -> {ref}")
     return broken
@@ -199,7 +208,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", default=str(ROOT / "data"))
     parser.add_argument("--out", default=str(OUT))
-    parser.add_argument("--host", default="", help="public origin for embed snippets")
+    parser.add_argument("--host", default="", help=f"public origin, default {HOST}")
     parser.add_argument("--no-check", action="store_true")
     args = parser.parse_args(argv)
 

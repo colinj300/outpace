@@ -1,0 +1,64 @@
+name: back up the database
+
+# Does nothing until three secrets exist: CLOUDFLARE_API_TOKEN (D1 read is
+# enough), CLOUDFLARE_ACCOUNT_ID and BACKUP_PASSPHRASE. The dump holds token
+# hashes and SteamIDs and artifacts of a public repository can be downloaded by
+# anyone signed in to GitHub, so it is encrypted or not made at all.
+#
+# To open one:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in outpace.sql.enc -out outpace.sql
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: are the secrets there
+        id: ready
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$BACKUP_PASSPHRASE" ]; then
+            echo "yes=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "No backup secrets set, nothing to do."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.yes
+
+      - uses: actions/setup-python@v5
+        if: steps.ready.outputs.yes
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.yes
+        with:
+          node-version: 22
+
+      - name: export, test the restore, encrypt
+        if: steps.ready.outputs.yes
+        run: |
+          npm install -g wrangler@4
+          python tools/backup.py --remote --out dump
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE \
+            -in dump/outpace-*.sql -out outpace.sql.enc
+          rm -r dump
+
+      - uses: actions/upload-artifact@v4
+        if: steps.ready.outputs.yes
+        with:
+          name: outpace-d1
+          path: outpace.sql.enc
+          retention-days: 30
+          if-no-files-found: error

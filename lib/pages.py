@@ -30,7 +30,7 @@ def avatar(profile, size=72) -> str:
 def pagehead(kicker, title, note="", aside="") -> str:
     side = f'<p class="pagehead__aside">{aside}</p>' if aside else ""
     return f"""
-<header class="pagehead" data-reveal>
+<header class="pagehead">
   {render.kicker(kicker)}
   <h1>{esc(title)}</h1>
   {f'<p class="pagehead__note">{note}</p>' if note else ""}
@@ -52,7 +52,7 @@ def hero(data) -> str:
     )
     distance = f'{render.number(round(s["distance"] / 1000))}'
     return f"""
-<header class="hero" data-reveal>
+<header class="hero">
   <div class="hero__id">
     {avatar(profile, 96)}
     <div class="hero__names">
@@ -91,7 +91,7 @@ def chase(data) -> str:
         f'<i style="left:{(i / 10) * 100:.0f}%"></i>' for i in range(1, 10)
     )
     return f"""
-<section class="chase" data-reveal aria-labelledby="chase-h">
+<section class="chase" aria-labelledby="chase-h">
   <div class="chase__head">
     <p class="kicker">Chasing</p>
     <span class="chase__where">{esc(where)}</span>
@@ -193,7 +193,7 @@ def dashboard(data) -> str:
     highlight = ""
     if top:
         highlight = f"""
-<section class="spotlight card" style="--card-hue:{hue_for(top.get('car') or '')}" data-reveal>
+<section class="spotlight card" style="--card-hue:{hue_for(top.get('car') or '')}">
   <div class="spotlight__body">
     <p class="kicker">Best in the book</p>
     <p class="spotlight__peak">{render.number(top.get('peak'))}<small>points</small></p>
@@ -208,15 +208,15 @@ def dashboard(data) -> str:
 """
 
     statgrid = "".join([
-        render.stat("Runs", f'<span class="num" data-count="{s["runs"]}" data-prefix="">0</span>'),
-        render.stat("Distance", f'<span class="num" data-count="{round(s["distance"] / 1000)}">0</span><small>km</small>'),
+        render.stat("Runs", f'<span class="num" data-count="{s["runs"]}">{s["runs"]:,}</span>'),
+        render.stat("Distance", f'<span class="num" data-count="{round(s["distance"] / 1000)}">{round(s["distance"] / 1000):,}</span><small>km</small>'),
         render.stat("Time driven", f'{esc(clock(s["time"]))}', "hours:minutes of driving"),
-        render.stat("Streak", f'<span class="num" data-count="{streak["current"]}">0</span><small>days</small>',
+        render.stat("Streak", f'<span class="num" data-count="{streak["current"]}">{streak["current"]:,}</span><small>days</small>',
                     f"Longest {streak['longest']} days", tone="stat--accent" if streak["current"] else ""),
-        render.stat("Cars", f'<span class="num" data-count="{s["cars"]}">0</span>'),
-        render.stat("Roads", f'<span class="num" data-count="{s["tracks"]}">0</span>'),
-        render.stat("After midnight", f'<span class="num" data-count="{s["night"]}">0</span>'),
-        render.stat("Clean lines", f'<span class="num" data-count="{s["clean"]}">0</span>'),
+        render.stat("Cars", f'<span class="num" data-count="{s["cars"]}">{s["cars"]:,}</span>'),
+        render.stat("Roads", f'<span class="num" data-count="{s["tracks"]}">{s["tracks"]:,}</span>'),
+        render.stat("After midnight", f'<span class="num" data-count="{s["night"]}">{s["night"]:,}</span>'),
+        render.stat("Clean lines", f'<span class="num" data-count="{s["clean"]}">{s["clean"]:,}</span>'),
     ])
 
     today_block = ""
@@ -334,7 +334,7 @@ def run_page(data, run, index) -> str:
 
     if reference:
         reference_block = f"""
-<div class="curveblock" data-reveal>
+<div class="curveblock">
   <div class="curveblock__head"><h2>Against the best at the time</h2>
     <a href="{href(reference)}">that run {render.icon('arrow', 13)}</a></div>
   {render.curve_svg(run, reference, 210)}
@@ -343,11 +343,11 @@ def run_page(data, run, index) -> str:
 </div>
 """
     else:
-        reference_block = f'<div class="curveblock" data-reveal>{render.curve_svg(run, None, 210)}</div>'
+        reference_block = f'<div class="curveblock">{render.curve_svg(run, None, 210)}</div>'
 
-    note_block = f'<blockquote class="note" data-reveal>{esc(run.get("note"))}</blockquote>' if run.get("note") else ""
+    note_block = f'<blockquote class="note">{esc(run.get("note"))}</blockquote>' if run.get("note") else ""
     shot_block = (
-        f'<figure class="shot" data-reveal><img src="{esc(run.get("shot"))}" alt="Screenshot from this run" loading="lazy">'
+        f'<figure class="shot"><img src="{esc(run.get("shot"))}" alt="Screenshot from this run" loading="lazy">'
         f"</figure>" if run.get("shot") else ""
     )
     clip_block = (
@@ -379,7 +379,7 @@ def run_page(data, run, index) -> str:
 
     body = f"""
 <article class="runpage" style="--card-hue:{hue_for(run.get('car') or '')}"{ ' data-pb' if run.get('pb') else '' }>
-  <header class="pagehead pagehead--tinted" data-reveal>
+  <header class="pagehead pagehead--tinted">
     <p class="crumbs"><a href="runs.html">Runs</a><span class="dot" aria-hidden="true"></span>
       <time datetime="{esc(run.get('ts'))}">{esc(date_label(run.get('ts')))} {esc(time_label(run.get('ts')))}</time></p>
     <h1 class="runpage__peak">{render.number(run.get('peak'))}<small>points</small></h1>
@@ -390,7 +390,7 @@ def run_page(data, run, index) -> str:
       {render.delta_chip(run.get('delta')) if run.get("prior") else ''}
       {' '.join(flags)}
       {tags}
-      <button class="btn btn--quiet btn--sm" type="button" data-copy="https://{esc(model.host())}/{href(run)}" data-copy-done="Link copied">Copy link</button>
+      <button class="btn btn--quiet btn--sm" type="button" data-copy="{esc(model.host())}/{href(run)}" data-copy-done="Link copied">Copy link</button>
     </p>
   </header>
   {reference_block}
@@ -429,7 +429,7 @@ def garage(data) -> str:
         top = max(rows, key=lambda r: (r.get("peak") or 0))
         recent = sorted(rows, key=lambda r: r.get("ts") or "")[-3:][::-1]
         cards.append(f"""
-<article class="combo" style="--card-hue:{hue_for(car)}" data-reveal>
+<article class="combo" style="--card-hue:{hue_for(car)}">
   <header class="combo__head">
     <p class="kicker">{esc(data.car_class(car)) or 'Unclassified'}</p>
     <h2>{esc(data.car(car))}</h2>
@@ -462,7 +462,7 @@ def tracks(data) -> str:
         top = max(rows, key=lambda r: (r.get("peak") or 0))
         heat_buckets = stats.loss_heat(rows)
         cards.append(f"""
-<article class="combo" style="--card-hue:{hue_for(track)}" data-reveal>
+<article class="combo" style="--card-hue:{hue_for(track)}">
   <header class="combo__head">
     <p class="kicker">{esc(data.track_kind(track)) or 'Road'}</p>
     <h2>{esc(data.track(track))}</h2>
@@ -496,7 +496,7 @@ def badges(data) -> str:
     pct = len(earned) / max(1, len(shelf))
     body = f"""
 {pagehead("Honours", "Badges", f"{len(earned)} of {len(shelf)} earned. Nothing here is bought.")}
-<div class="completion" data-reveal>
+<div class="completion">
   <span class="completion__ring">
     <svg viewBox="0 0 44 44" aria-hidden="true">
       <circle class="badge__track" cx="22" cy="22" r="17"/>
@@ -535,14 +535,14 @@ def card_page(data) -> str:
         f'<span class="muted"> · {esc(date_label(r.get("ts")))}</span></li>'
         for r in retired
     )
-    embed = f'<a href="https://{esc(model.host())}{og}"><img src="{og}" alt="Driver card for @{esc(handle)}" width="600"></a>'
+    embed = f'<a href="{esc(model.host())}{og}"><img src="{og}" alt="Driver card for @{esc(handle)}" width="600"></a>'
     distance = sum(r.get("dist") or 0 for r in runs)
 
     body = f"""
 {pagehead("Identity", "Driver card", "The version of this that goes somewhere else.")}
 <div class="split">
 <div class="split__main">
-<article class="drivercard" data-reveal>
+<article class="drivercard">
   <div class="drivercard__top">
     {avatar(profile, 72)}
     <div>
@@ -576,7 +576,7 @@ def about(data) -> str:
     profile = data.profile
     body = f"""
 {pagehead("Colophon", "About", "What this is, and what it is not.")}
-<section class="prose" data-reveal>
+<section class="prose">
   <p class="prose-lede">This is a scrapbook for runs from <b>Outpace</b>, the in-game overlay that races your
   live No Hesi score against your own best. The overlay stays in the game. Everything
   here is built from a plain text file the app writes on demand, so the site has no
@@ -591,8 +591,8 @@ def about(data) -> str:
   fast, too short, or with the score falling over itself — and <b>invalid</b> when the
   read was thrown out. Both can be set by hand.</p>
   <h2>Privacy</h2>
-  <p>No analytics, no cookies, no fonts from someone else's server. {"This profile is marked public." if profile.get("public") else "This profile is unlisted: the pages work, they are just not linked from anywhere."}
-  The repo is what actually decides exposure — see the README before making it public.</p>
+  <p>These demo pages set no cookies and load no fonts from anywhere else. What the real site keeps is on
+  <a href="/start">the overlay page</a>.</p>
   <h2>Credit</h2>
   <p>Data comes from Assetto Corsa, Content Manager and Custom Shaders Patch. No Hesi
   runs the servers. Nothing here is official and it speaks for nobody but the driver.</p>
@@ -603,28 +603,23 @@ def about(data) -> str:
     return body
 
 
-def not_found(data) -> str:
-    runs = [r for r in data.runs if not r.get("invalid")]
-    picks = sorted(runs, key=lambda r: (r.get("peak") or 0), reverse=True)[:3]
-    rows = "".join(
-        f'<li><a href="{href(r)}">{esc(fmt(r.get("peak")))} · {esc(data.combo_label(r.get("car"), r.get("track")))}</a>'
-        f'<span class="muted"> · {esc(date_label(r.get("ts")))}</span></li>'
-        for r in picks
-    )
-    body = f"""
+def site_not_found() -> str:
+    """The real 404, for any address neither a function nor a file answers."""
+    return """
 <div class="notfound">
-  <p class="notfound__code">404</p>
+  <p class="notfound__code" aria-hidden="true">404</p>
   <h1 class="notfound__title">Nothing at this address</h1>
-  <p class="prose-lede">The page may have been renamed, or the link came from a
-  different build. Everything below is still where you left it.</p>
-  <p class="notfound__actions">
-    <a class="btn" href="index.html">Back to the dashboard {render.icon('arrow')}</a>
-    <a class="btn btn--ghost" href="runs.html">Browse runs</a>
-  </p>
+  <p class="prose-lede">The link may be missing a character, or the page is gone. Drivers are easiest to find by name.</p>
+  <form class="find" action="/find" method="get" role="search">
+    <label for="find">Find a driver</label>
+    <span class="find__row"><input id="find" name="name" type="search" maxlength="33" required
+      autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="No Hesi name">
+    <button class="btn btn--ghost" type="submit">Open profile</button></span>
+  </form>
+  <p class="notfound__actions"><a class="btn btn--ghost" href="/rankings">Open the rankings</a>
+  <a class="btn btn--ghost" href="/">Go to the front page</a></p>
 </div>
-{render.section("Fastest in the book", f'<ul class="plainlist">{rows}</ul>' if rows else render.empty("No runs yet."))}
 """
-    return body
 
 
 def styleguide(data) -> str:

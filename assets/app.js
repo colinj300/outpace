@@ -27,32 +27,6 @@
     toastTimer = setTimeout(() => toastEl.removeAttribute("data-show"), 2200);
   }
 
-  window.outpaceToast = toast;
-
-  /* --------------------------------------------------------------- reveal -- */
-
-  const revealables = $$("[data-reveal]");
-  if (revealables.length) {
-    if (reduced || !("IntersectionObserver" in window)) {
-      revealables.forEach((el) => el.setAttribute("data-in", ""));
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            entry.target.setAttribute("data-in", "");
-            io.unobserve(entry.target);
-          }
-        },
-        { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
-      );
-      revealables.forEach((el, i) => {
-        el.style.setProperty("--i", String(Math.min(i, 12)));
-        io.observe(el);
-      });
-    }
-  }
-
   /* --------------------------------------------------------------- counts -- */
 
   function countUp(el) {
@@ -96,7 +70,6 @@
     const rule = $(".curve__rule", holder);
     if (!svg || !tip) return;
 
-    const box = svg.getBoundingClientRect();
     const peak = Math.max(...points.map((p) => p.s || 0), 1);
     const span = Math.max(...points.map((p) => p.d || 0), 1);
 
@@ -127,7 +100,68 @@
       if (dot) dot.setAttribute("opacity", "1");
       if (rule) rule.setAttribute("opacity", "1");
     });
-    void box;
+  });
+
+  /* ------------------------------------------- run and pace charts: probe -- */
+
+  $$("[data-plot]").forEach((area) => {
+    const points = area.getAttribute("data-plot").split(",").map((pair) => pair.split(":").map(Number));
+    const span = Number(area.getAttribute("data-xmax")) || 1;
+    if (points.length < 2) return;
+    const probe = document.createElement("div");
+    probe.className = "plot__probe";
+    probe.setAttribute("aria-hidden", "true");
+    const text = document.createElement("span");
+    probe.append(text);
+    area.append(probe);
+
+    area.addEventListener("pointermove", (event) => {
+      const rect = area.getBoundingClientRect();
+      const share = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      const d = share * span;
+      let i = points.findIndex((p) => p[0] >= d);
+      if (i < 0) i = points.length - 1;
+      const [x1, y1] = points[i];
+      const [x0, y0] = points[Math.max(0, i - 1)];
+      const score = x1 > x0 ? y0 + ((d - x0) / (x1 - x0)) * (y1 - y0) : y1;
+      probe.style.left = `${share * 100}%`;
+      probe.setAttribute("data-side", share > 0.6 ? "left" : "right");
+      probe.setAttribute("data-show", "");
+      text.textContent = `${Math.round(score).toLocaleString("en-GB")} at ${(d / 1000).toFixed(2)} km`;
+    });
+    area.addEventListener("pointerleave", () => probe.removeAttribute("data-show"));
+  });
+
+  /* ---------------------------------------------------------- share a pace -- */
+
+  $$("[data-pace-name], [data-pace-run]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const out = $(".share__out", button.closest(".share"));
+      const run = button.getAttribute("data-pace-run");
+      const ask = run
+        ? { runId: run }
+        : { name: button.getAttribute("data-pace-name"), map: button.getAttribute("data-pace-map") };
+      button.disabled = true;
+      out.textContent = "Making a code.";
+      try {
+        const res = await fetch("/api/pace", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(ask),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!data.code) throw new Error(data.error || "No code came back. Try again in a minute.");
+        const code = document.createElement("b");
+        code.textContent = data.code;
+        const link = document.createElement("a");
+        link.href = `/p/${encodeURIComponent(data.code)}`;
+        link.textContent = "open the page to send";
+        out.replaceChildren("Pace code ", code, `${data.map ? ` for ${data.map}` : ""}, `, link);
+      } catch (error) {
+        out.textContent = error instanceof TypeError ? "The site could not be reached. Try again." : error.message;
+      }
+      button.disabled = false;
+    });
   });
 
   /* -------------------------------------------------------------- filters -- */
@@ -195,7 +229,13 @@
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "chip chip--info";
-        chip.innerHTML = `<span>${label}: ${text}</span><span aria-hidden="true">×</span>`;
+        // the value can come from the query string: text, never markup
+        const caption = document.createElement("span");
+        caption.textContent = `${label}: ${text}`;
+        const cross = document.createElement("span");
+        cross.setAttribute("aria-hidden", "true");
+        cross.textContent = "×";
+        chip.append(caption, cross);
         chip.setAttribute("aria-label", `Remove ${label} filter`);
         chip.addEventListener("click", () => {
           write(name, "");
@@ -289,21 +329,13 @@
         document.execCommand("copy");
         area.remove();
       }
-      const label = button.textContent;
+      const label = button.dataset.label || button.textContent;
+      button.dataset.label = label;
       button.textContent = done;
-      button.setAttribute("aria-live", "polite");
       toast(done);
       setTimeout(() => {
         button.textContent = label;
       }, 1600);
-    });
-  });
-
-  /* ------------------------------------------------------------- stagger -- */
-
-  $$(".runlist, .badges, .cal, .shelf, .plainlist").forEach((container) => {
-    Array.from(container.children).forEach((child, i) => {
-      child.style.setProperty("--i", String(Math.min(i, 14)));
     });
   });
 
@@ -349,15 +381,6 @@
     host.append(field);
     setTimeout(() => field.remove(), 2000);
   }
-
-  /* ---------------------------------------------------------- curve glow -- */
-
-  $$(".curveblock").forEach((block) => {
-    block.setAttribute("data-live", "");
-    const done = () => block.removeAttribute("data-live");
-    block.addEventListener("animationend", done, { once: true });
-    setTimeout(done, 1800);
-  });
 
   /* ------------------------------------------------------- progress, top -- */
 

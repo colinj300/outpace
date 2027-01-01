@@ -1,50 +1,53 @@
 """Take what the in-game app queued and push it through the real ingest path.
 
-    python tools/test_queue.py
+    python tools/test_queue.py path/to/tracker/publish-queue.jsonl
+    python tools/test_queue.py QUEUE --base http://127.0.0.1:8788 --name h4
+
+The site must be running locally. The queue file is only read.
 """
 
-import http.client
+import argparse
 import json
-import pathlib
+import sys
 import time
+from pathlib import Path
 
-HOST, PORT = "127.0.0.1", 8788
-QUEUE = pathlib.Path(r"C:\Users\THRONE\AppData\Local\Temp\opencode\outpace_run\tracker\publish-queue.jsonl")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-
-def call(method, path, body=None, headers=None):
-    conn = http.client.HTTPConnection(HOST, PORT, timeout=25)
-    headers = dict(headers or {})
-    payload = None
-    if isinstance(body, dict):
-        payload = json.dumps(body)
-        headers["content-type"] = "application/json"
-    headers["origin"] = f"http://{HOST}:{PORT}"
-    conn.request(method, path, payload, headers)
-    res = conn.getresponse()
-    return res.status, res.read().decode()
+import test_api as api  # noqa: E402
 
 
 def main():
-    install = f"queue-{int(time.time())}"
-    status, body = call("POST", "/api/claim", {"name": "h4", "install": install})
-    assert status == 200, (status, body[:200])
-    token = json.loads(body)["token"]
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("queue", type=Path)
+    parser.add_argument("--base", default=api.BASE)
+    parser.add_argument("--name", default="h4")
+    args = parser.parse_args()
+    api.BASE = args.base.rstrip("/")
+    if not api.BASE.startswith(("http://127.0.0.1:", "http://localhost:")):
+        parser.error("local sites only")
 
-    lines = [line for line in QUEUE.read_text(encoding="utf-8").splitlines() if line.strip()]
-    print("queued lines:", len(lines))
-    if not lines:
-        raise SystemExit("queue is empty — run the harness with a publish.json first")
+    runs, broken = [], 0
+    for line in args.queue.read_text(encoding="utf-8").splitlines():
+        try:
+            runs.append(json.loads(line))
+        except ValueError:
+            broken += bool(line.strip())
+    print(f"{len(runs)} queued runs, {broken} unreadable lines")
+    if not runs:
+        return 1
 
-    runs = [json.loads(line) for line in lines]
-    print("sample:", json.dumps(runs[0])[:160])
-
-    status, body = call("POST", "/api/runs", {"runs": runs}, {"authorization": f"Bearer {token}"})
-    print("ingest:", status, body[:160])
-
-    status, body = call("GET", "/u/h4")
-    print("profile shows runs:", "runs with curves" in body and status == 200)
+    linked = api.claim(args.name, f"queue-{int(time.time())}")
+    if linked.status != 200:
+        print("claim failed:", linked)
+        return 1
+    bad = 0
+    for start in range(0, len(runs), 20):
+        res = api.post_runs(linked.json["token"], runs[start:start + 20])
+        print("ingest:", res.status, {k: v for k, v in res.json.items() if k != "stored"}, len(res.json.get("stored", [])), "stored")
+        bad += res.status != 200
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

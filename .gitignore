@@ -9,3 +9,4 @@ outpace-backup.txt
 .wrangler/
 node_modules/
 
+backups/

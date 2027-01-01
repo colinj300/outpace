@@ -1,4 +1,6 @@
 import json
+import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -136,7 +138,8 @@ def test_build_outputs_pages_and_clean_links(data_dir, tmp_path):
     out = tmp_path / "site"
     result = build.build(data_dir, out)
     assert result["runs"] == 3
-    assert (out / "index.html").exists()
+    assert (out / "demo.html").exists()
+    assert not (out / "index.html").exists()  # "/" is a function
     assert (out / f"run-{build.slug('t2026-01-01T10:00:00')}.html").exists()
     assert (out / "assets" / "style.css").exists()
     assert build.check_links(out) == []
@@ -156,4 +159,76 @@ def test_build_escapes_notes(data_dir, tmp_path):
 def test_empty_data_still_builds(tmp_path):
     result = build.build(tmp_path, tmp_path / "site")
     assert result["runs"] == 0
-    assert (tmp_path / "site" / "index.html").exists()
+    assert (tmp_path / "site" / "demo.html").exists()
+
+
+def test_sitemap_and_robots_hold_live_pages_only(data_dir, tmp_path):
+    out = tmp_path / "site"
+    build.build(data_dir, out, "https://outpace.rip")
+    found = re.findall(r"<loc>([^<]+)</loc>", (out / "sitemap.xml").read_text(encoding="utf-8"))
+    assert "https://outpace.rip/rankings" in found
+    assert not [u for u in found if "run-" in u or "demo" in u or "garage" in u]
+    assert "Sitemap: https://outpace.rip/sitemap.xml" in (out / "robots.txt").read_text(encoding="utf-8")
+
+
+def test_every_demo_page_is_noindex_twice(data_dir, tmp_path):
+    """In the page, and in the header rules."""
+    out = tmp_path / "site"
+    build.build(data_dir, out)
+    rules = [line.rstrip("*") for line in (out / "_headers").read_text(encoding="utf-8").splitlines()
+             if line.startswith("/") and line != "/*"]
+    for file in out.glob("*.html"):
+        assert 'name="robots" content="noindex"' in file.read_text(encoding="utf-8"), file.name
+        if file.name != "404.html":
+            assert any(f"/{file.stem}".startswith(rule) for rule in rules), file.name
+
+
+def test_static_and_function_headers_agree():
+    static = (build.ROOT / "static" / "_headers").read_text(encoding="utf-8")
+    middleware = (build.ROOT / "functions" / "_middleware.js").read_text(encoding="utf-8")
+    rules = re.search(r"const CSP = \[(.*?)\n\]", middleware, re.S)[1]
+    assert "; ".join(re.findall(r'"([^"]+)"', rules)) == re.search(r"Content-Security-Policy: (.+)", static)[1]
+
+
+def test_stamp_follows_the_assets(tmp_path):
+    (tmp_path / "a.css").write_text("one")
+    first = build.asset_stamp(tmp_path)
+    assert first == build.asset_stamp(tmp_path)
+    (tmp_path / "a.css").write_text("two")
+    assert build.asset_stamp(tmp_path) != first
+
+
+def test_link_check_finds_a_dead_link(tmp_path):
+    (tmp_path / "a.html").write_text('<a href="/rankings?x=1">ok</a><a href="/u/h4">ok</a><a href="/gone">no</a>')
+    assert build.check_links(tmp_path) == ["a.html -> /gone"]
+
+
+def columns(db):
+    names = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+                                      "AND name NOT LIKE 'sqlite_%' AND name != 'd1_migrations'")]
+    return {n: sorted(r[1:6] for r in db.execute(f"PRAGMA table_info({n})")) for n in names}
+
+
+def indexes(db):
+    return {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL")}
+
+
+def test_schema_and_migrations_give_the_same_database():
+    fresh, old = sqlite3.connect(":memory:"), sqlite3.connect(":memory:")
+    schema = (build.ROOT / "schema.sql").read_text(encoding="utf-8")
+    fresh.executescript(schema)
+    files = sorted((build.ROOT / "migrations").glob("*.sql"))
+    for file in files:
+        old.executescript(file.read_text(encoding="utf-8"))
+    assert columns(fresh) == columns(old) and indexes(fresh) == indexes(old)
+    # a fresh database must not be migrated again
+    assert [r[0] for r in fresh.execute("SELECT name FROM d1_migrations ORDER BY name")] == [f.name for f in files]
+
+
+def test_schema_refuses_an_old_database():
+    """Running schema.sql on the live 4.7 database must not mark it as migrated."""
+    old = sqlite3.connect(":memory:")
+    old.executescript((build.ROOT / "migrations" / "0001_baseline.sql").read_text(encoding="utf-8"))
+    with pytest.raises(sqlite3.OperationalError):
+        old.executescript((build.ROOT / "schema.sql").read_text(encoding="utf-8"))
+    assert not old.execute("SELECT 1 FROM sqlite_master WHERE name = 'd1_migrations'").fetchone()

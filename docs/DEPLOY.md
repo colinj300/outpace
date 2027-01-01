@@ -1,66 +1,46 @@
-# Deploying with accounts
+# Deploying
 
-GitHub Pages serves files and nothing else, so accounts, pairing and run intake
-run on **Cloudflare Pages Functions**. That means the site moves to Cloudflare
-Pages and GitHub Pages is retired. The domain is already on Cloudflare, which
-makes this one CNAME instead of nine records.
+The site is Cloudflare Pages with Functions and a D1 database, project `outpace`,
+production branch `main`.
 
-Do this once, in order. Roughly ten minutes.
+    python tools/deploy.py --dry-run     check everything here, touch nothing live
+    python tools/deploy.py
 
-## 1. Sign wrangler in
+It works on Windows, macOS and Linux and stops at the first failure:
 
-    wrangler login
+1. build, unit tests, the whole site offline, link check
+2. back up the live database to `backups/`
+3. apply new migrations to it
+4. deploy
+5. read-only checks on <https://outpace.rip>
 
-A browser opens; approve it. Check with `wrangler whoami`.
+It needs Python 3.12 with `requirements.txt`, Node 22, and wrangler
+(`npm i -g wrangler`, then `wrangler login`; `wrangler whoami` shows who you are).
 
-## 2. Create the database
+If step 5 fails the new version is already live. Roll back in the dashboard:
+Workers & Pages, outpace, Deployments, the previous one, Rollback. The older site
+runs on the newer database, so leave that alone.
 
-    wrangler d1 create outpace
+## Pushing to GitHub
 
-It prints a `database_id`. Put that value in `wrangler.toml` where it currently
-says `local`, then load the schema:
+This is the normal way: push to `main`, and a few minutes later it is live.
+`.github/workflows/pages.yml` runs the same checks and deploys when the secrets
+`CLOUDFLARE_API_TOKEN` (Cloudflare Pages: Edit, D1: Edit) and
+`CLOUDFLARE_ACCOUNT_ID` exist. Without them it only builds.
 
+## From nothing
+
+    wrangler d1 create outpace            put the id in wrangler.toml
     wrangler d1 execute outpace --remote --file=schema.sql
-
-## 3. Create the Pages project
-
     wrangler pages project create outpace
 
-Then in the Cloudflare dashboard: **Workers & Pages → outpace → Settings →
-Functions → D1 database bindings** → add binding named exactly `DB` pointing at
-`outpace`, for both Production and Preview.
+Then add the D1 binding `DB` for Production in the project's settings, run
+`deploy.py`, and add `outpace.rip` and `www.outpace.rip` under Custom domains.
 
-## 4. First deploy
+## Cloudflare settings worth knowing
 
-    python build.py --host https://outpace.rip
-    wrangler pages deploy site --project-name outpace
-
-## 5. Move the domain
-
-In the Pages project: **Custom domains → Set up a domain → outpace.rip**, and
-the same for `www.outpace.rip`.
-
-Then in DNS, delete the nine GitHub records and keep only what Cloudflare added
-(a `CNAME` to `outpace.pages.dev`, flattened at the apex). You can turn the proxy
-back on now — it is fine and desirable with Pages.
-
-## 6. Retire GitHub Pages
-
-Repo → Settings → Pages → remove the custom domain. The workflow in
-`.github/workflows/pages.yml` now deploys with wrangler instead, so push-to-deploy
-keeps working. Add two repository secrets for it:
-
-- `CLOUDFLARE_API_TOKEN` — a token with *Cloudflare Pages: Edit* and *D1: Edit*
-- `CLOUDFLARE_ACCOUNT_ID` — from the dashboard URL or `wrangler whoami`
-
-## Checks after the switch
-
-- `https://outpace.rip/join` renders a signup form.
-- Sign up, pair a code, drive a run, see it on the profile.
-- `https://outpace.rip/u/yourhandle` is public.
-- Settings → Unlisted hides the profile from strangers.
-
-## Rolling back
-
-Delete the custom domain from the Pages project and re-add it in GitHub Pages
-settings, then restore the DNS records from `docs/DNS.md`.
+- Web Analytics injects a script into pages. The content security policy blocks
+  it, which shows as a console error; turn it off under Web Analytics to be rid
+  of that.
+- Do not set `LB_BASE` or `STEAM_BASE` on the project. They are for tests and are
+  ignored unless they are loopback addresses.

@@ -1,20 +1,19 @@
-import { json, fail, profileRow, recentRuns, rateLimit, clientKey } from "../_lib/db.js";
-import { normaliseName, profile as lbProfile, playerOnMap, mapName } from "../_lib/nohesi.js";
+import { json, fail, profileRow, recentRuns, rateLimit, clientKey, isPublic, slowDown, unavailable } from "../_lib/db.js";
+import { normaliseName, profileResult, mapName } from "../_lib/nohesi.js";
 
 // Name availability and a preview of what the site would show.
 export async function onRequestGet({ request, env }) {
-  if (!(await rateLimit(env, clientKey(request, "lookup"), 60, 60_000))) return fail(429, "slow down a moment");
+  if (!(await rateLimit(env, clientKey(request, "lookup"), 60, 60_000))) return slowDown();
 
   const url = new URL(request.url);
-  const name = normaliseName(url.searchParams.get("name") || "").toLowerCase();
+  const name = normaliseName(url.searchParams.get("name")).toLowerCase();
   if (!name) return fail(400, "give a name");
-  const map = url.searchParams.get("map") || "";
+  const map = String(url.searchParams.get("map") || "").slice(0, 64);
 
-  const found = map ? await playerOnMap(env, name, map) : await lbProfile(env, name);
-  const local = await profileRow(env, name);
-  const ours = local ? await recentRuns(env, name, 3) : [];
-
-  if (!found && !local) return fail(404, "nothing under that name");
+  const [{ row: found, ok }, local] = await Promise.all([profileResult(env, name, map), profileRow(env, name)]);
+  if (!found && !local) return ok ? fail(404, "nothing under that name") : unavailable();
+  const shown = local && local.listed !== 0;
+  const ours = shown ? (await recentRuns(env, name, 12)).filter(isPublic).slice(0, 3) : [];
   return json({
     name,
     found: Boolean(found),
@@ -26,7 +25,8 @@ export async function onRequestGet({ request, env }) {
     total: found ? found.total : 0,
     rank: found ? found.rankName : "",
     tier: found ? found.tier : 0,
-    published: Boolean(local),
+    published: Boolean(shown),
+    verified: Boolean(local && local.verified),
     runs: ours.map((r) => ({ id: r.id, peak: r.peak, ts: r.ts })),
   });
 }

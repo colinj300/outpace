@@ -1,3 +1,6 @@
+> **Retired.** This described GitHub Pages. outpace.rip is a custom domain on the
+> Cloudflare Pages project now, and Cloudflare manages its records. See `DEPLOY.md`.
+
 # Putting this on a domain
 
 > **This site is `outpace.rip`.** The account is Porkbun, the canonical form is

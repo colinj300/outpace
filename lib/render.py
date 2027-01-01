@@ -248,7 +248,7 @@ def badge_tile(key, name, desc, earned, progress) -> str:
 # ------------------------------------------------------------------- layout --
 
 NAV = [
-    ("index.html", "Dashboard"),
+    ("demo.html", "Dashboard"),
     ("runs.html", "Runs"),
     ("garage.html", "Garage"),
     ("tracks.html", "Roads"),
@@ -274,10 +274,11 @@ def layout(profile, title, body, *, page_id="", description="", auto_note="", og
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{full_title}</title>
+<title>{full_title} (demo)</title>
 <meta name="description" content="{desc}">
+<meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="hsl({hue} 40% 7%)">
+<meta name="theme-color" content="#080b0f">
 <meta property="og:site_name" content="Outpace">
 <meta property="og:title" content="{full_title}">
 <meta property="og:description" content="{desc}">
@@ -293,18 +294,55 @@ def layout(profile, title, body, *, page_id="", description="", auto_note="", og
 <a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"><span></span></div>
 <header class="topbar">
-  <a class="brand" href="index.html"><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
-  <nav class="nav" aria-label="Main">{''.join(nav)}</nav>
+  <a class="brand" href="/" aria-label="Outpace, the real site"><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
+  <nav class="nav nav--demo" aria-label="Demo pages">{''.join(nav)}</nav>
   <span class="topbar__handle">@{esc(handle)}</span>
 </header>
-<main id="main">
-<div class="demobar">Demo profile — <a href="/join">make your own</a> and pair the overlay.</div>
+<main id="main" tabindex="-1">
+<p class="demobar"><b>Demo data.</b> This driver and these runs are made up. <a href="/rankings">See real drivers</a> <a href="/start">Get the overlay</a></p>
 {body}</main>
 <footer class="footer">
-  <p>Built from <a href="about.html">a local backup file</a>. No trackers, no analytics.</p>
+  <p>Demo pages, built from <a href="about.html">a sample backup file</a>.</p>
   <p class="footer__meta">{esc(auto_note)}</p>
 </footer>
 <button class="totop" type="button" data-scroll="#main" hidden aria-label="Back to top">{icon('up')}</button>
+</body>
+</html>
+"""
+
+
+# --------------------------------------------------------------- real pages --
+
+SITE_NAV = (("/rankings", "Rankings"), ("/feed", "Published"), ("/start", "Get it"))
+
+
+def site_page(title, body, *, noindex=True) -> str:
+    """A static page of the real site (the 404), in the same shell as functions/_lib/html.js.
+    Links are absolute: it is served at whatever address was missed."""
+    nav = "".join(f'<a href="{href}">{esc(label)}</a>' for href, label in SITE_NAV)
+    robots = '<meta name="robots" content="noindex">\n' if noindex else ""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)} · Outpace</title>
+{robots}<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080b0f">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+</head>
+<body style="--hue:343">
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
+  <nav class="nav" aria-label="Main">{nav}</nav>
+</header>
+<main id="main" tabindex="-1">{body}</main>
+<footer class="footer">
+  <p>Scores and ranks are read from the No Hesi leaderboard. Curves come from the overlay. Not affiliated with No Hesi.</p>
+  <p class="footer__meta">outpace.rip</p>
+</footer>
 </body>
 </html>
 """

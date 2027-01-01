@@ -6,7 +6,8 @@ Reads the No Hesi leaderboard, keeps your runs, and lets people share a pace for
 someone else to race.
 
 There are no passwords. Your **No Hesi name is the identity**. The overlay links
-a name to the PC with a per-install secret, and the profile is built from the
+a name to the PC with a per-install secret, signing in through Steam once proves
+the name is yours and locks it, and the profile is built from the
 public leaderboard: rank, tier, percentile, best per map. Anything extra —
 curves, splits, notes — is what the overlay recorded itself, because the
 leaderboard does not have it.
@@ -20,29 +21,30 @@ leaderboard does not have it.
 
 ## How linking works
 
-1. In game: Pace tab, type your No Hesi name, press Link.
+1. After the first finished run the tracker sends the PC's SteamID and links by
+   itself if it is in the top 300. Otherwise: Settings, General, Publishing,
+   "Link to outpace.rip", type the No Hesi name, "Link this name".
 2. The app writes `claim-request.json`; the tracker's publish thread posts it to
    `/api/claim`, which reads the leaderboard and returns a device token.
 3. Finished runs are appended to `publish-queue.jsonl` and posted in batches.
 
 Sharing a pace: a profile has "Share a pace", which returns a six-character code.
-The other driver pastes it into their Pace tab, the overlay resolves it via
+The other driver pastes it into their Publishing window, the overlay resolves it via
 `/api/pace` and races that line instead of their own best.
 
 ## Local development
 
     npm i -g wrangler
-    wrangler d1 execute outpace --local --file=schema.sql --persist-to .wrangler/state
-    wrangler pages dev site --port 8788 --persist-to .wrangler/state
-    python tools/test_api.py
+    python build.py
+    python tools/test_api.py --rig     everything offline: stand-in board and Steam
+    python tools/rig.py                the same site, left running to look at
 
-`tools/test_api.py` needs network access: claims and profiles read the real
-leaderboard.
+Nothing above needs the network or touches the live site.
 
 ## Deploying
 
-See `docs/DEPLOY.md`. Screens that depend on the leaderboard degrade to an empty
-state when it is unreachable, and responses are cached in D1 for two minutes.
+`python tools/deploy.py --dry-run`, then without the flag. See `docs/DEPLOY.md`,
+and `docs/BACKEND.md` for caching, ownership, signing, moderation and backups.
 
 ## Notes on the upstream API
 

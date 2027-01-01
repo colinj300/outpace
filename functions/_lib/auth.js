@@ -1,6 +1,4 @@
-// Password and token primitives. PBKDF2 via WebCrypto, no dependencies.
-
-const ITERATIONS = 210_000;
+// Token, code and signature primitives. WebCrypto only, no dependencies.
 
 const enc = new TextEncoder();
 
@@ -8,40 +6,36 @@ function toHex(buffer) {
   return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function fromHex(text) {
+  if (!/^(?:[0-9a-f]{2})+$/i.test(text)) return null;
+  return Uint8Array.from(text.match(/../g), (pair) => parseInt(pair, 16));
+}
+
 export function randomHex(bytes = 32) {
   return toHex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
-async function pbkdf2(password, salt, iterations) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations },
-    key,
-    256
-  );
-  return toHex(bits);
-}
-
-export async function hashPassword(password) {
-  const salt = randomHex(16);
-  const hash = await pbkdf2(password, salt, ITERATIONS);
-  return { salt, hash: `pbkdf2$${ITERATIONS}$${salt}$${hash}` };
-}
-
-export async function verifyPassword(password, stored) {
-  const parts = String(stored || "").split("$");
-  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
-  const [, iterations, salt, expected] = parts;
-  const actual = await pbkdf2(password, salt, Number(iterations) || ITERATIONS);
-  if (actual.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < actual.length; i += 1) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
-}
-
 export async function sha256(value) {
-  const bits = await crypto.subtle.digest("SHA-256", enc.encode(value));
-  return toHex(bits);
+  return toHex(await crypto.subtle.digest("SHA-256", enc.encode(value)));
+}
+
+function hmacKey(secret, use) {
+  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [use]);
+}
+
+export async function hmacHex(secret, message) {
+  return toHex(await crypto.subtle.sign("HMAC", await hmacKey(secret, "sign"), enc.encode(message)));
+}
+
+// message = ts + "\n" + the exact body bytes. subtle.verify compares in constant time.
+export async function checkSignature(secret, ts, body, signature) {
+  const given = fromHex(String(signature || ""));
+  if (!given || given.length !== 32) return false;
+  const head = enc.encode(`${ts}\n`);
+  const message = new Uint8Array(head.length + body.length);
+  message.set(head);
+  message.set(body, head.length);
+  return crypto.subtle.verify("HMAC", await hmacKey(secret, "verify"), given, message);
 }
 
 // Device tokens: shown once to the app, stored hashed.
@@ -51,20 +45,12 @@ export function newToken() {
   return TOKEN_PREFIX + randomHex(24);
 }
 
-// Short, unambiguous pairing code: no vowels, no look-alikes.
+// Short, unambiguous pace code: no vowels, no look-alikes. Public, not a secret.
 const ALPHABET = "BCDFGHJKLMNPQRSTVWXYZ23456789";
 
 export function newPairCode(length = 6) {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return [...bytes].map((b) => ALPHABET[b % ALPHABET.length]).join("");
-}
-
-export function sessionCookie(value, maxAge = 60 * 60 * 24 * 30) {
-  return `op_sess=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
-}
-
-export function clearSessionCookie() {
-  return "op_sess=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 }
 
 export function readCookie(request, name) {

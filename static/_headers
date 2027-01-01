@@ -1,5 +1,37 @@
+# Files only. Function responses get the same headers from functions/_middleware.js.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; object-src 'none'; base-uri 'none'; form-action 'self' https://steamcommunity.com https://*.steampowered.com; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), geolocation=(), microphone=()
+
+# Pages link assets with a content hash in the query, so a day is safe.
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/cards/*
+  Cache-Control: public, max-age=86400
+
 /download/*
   Cache-Control: public, max-age=300
 
-/*.html
-  Cache-Control: public, max-age=0, must-revalidate
+# Demo data. It must never turn up in a search as if it were somebody's runs.
+/demo*
+  X-Robots-Tag: noindex
+/runs*
+  X-Robots-Tag: noindex
+/run-*
+  X-Robots-Tag: noindex
+/garage*
+  X-Robots-Tag: noindex
+/tracks*
+  X-Robots-Tag: noindex
+/badges*
+  X-Robots-Tag: noindex
+/card*
+  X-Robots-Tag: noindex
+/about*
+  X-Robots-Tag: noindex
+/styleguide*
+  X-Robots-Tag: noindex

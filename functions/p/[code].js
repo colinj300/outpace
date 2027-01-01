@@ -1,23 +1,12 @@
 import { mapName } from "../_lib/nohesi.js";
-import { layout, html, esc, num, compact, km, clock, avatar, errorPage, empty } from "../_lib/html.js";
-
-function curve(points) {
-  if (!points || points.length < 2) return "";
-  const top = Math.max(...points.map((p) => p.d), 1);
-  const peak = Math.max(...points.map((p) => p.s), 1);
-  const line = points
-    .map((p) => `${((p.d / top) * 100).toFixed(2)},${(40 - (p.s / peak) * 40).toFixed(2)}`)
-    .join(" ");
-  return `<div class="curveblock"><svg class="curve" viewBox="0 0 100 40" preserveAspectRatio="none"
-    height="200" role="img" aria-label="Shared pace curve, peaking at ${num(peak)}">
-    <polygon class="curve__area" fill="rgba(80,220,160,0.16)" points="0,40 ${line} 100,40"/>
-    <polyline class="curve__line" pathLength="4000" points="${line}"/></svg></div>`;
-}
+import { profileRow } from "../_lib/db.js";
+import { layout, html, esc, num, compact, km, clock, carLabel, avatar, errorPage, ORIGIN, OVERLAY as ui } from "../_lib/html.js";
+import { curvePlot } from "../_lib/plot.js";
 
 export async function onRequestGet({ env, params }) {
-  const code = String(params.code || "").toUpperCase().slice(0, 8);
+  const code = String(params.code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
   const row = await env.DB.prepare(`SELECT * FROM paces WHERE code = ?`).bind(code).first();
-  if (!row) return errorPage(404, "No pace with that code", "Codes are six characters and case does not matter.");
+  if (!row) return errorPage(404, "No pace with that code", "Codes are six characters and case does not matter. Ask for it again, or make one from any profile with published runs.", { path: "/p/" });
 
   let points = [];
   try {
@@ -25,36 +14,42 @@ export async function onRequestGet({ env, params }) {
   } catch {
     points = [];
   }
-  const profile = await env.DB.prepare(`SELECT pfp, display, accent FROM profiles WHERE name = ?`).bind(row.name).first();
+  const driver = await profileRow(env, row.name);
+  const shown = (driver && driver.display) || row.name;
+  const length = points.reduce((max, p) => Math.max(max, Number(p && p.d) || 0), 0);
+  const map = mapName(row.map);
 
   const body = `
-<header class="pagehead" data-reveal>
-  <p class="kicker">Shared pace</p>
-  <h1 class="runpage__peak num">${compact(row.best)}<small>points</small></h1>
-  <p class="runpage__where">${esc(mapName(row.map))} <span class="dot" aria-hidden="true"></span> ${esc(km(0))}
-    <span class="dot" aria-hidden="true"></span> ${esc(clock(row.time))}</p>
-  <p class="runpage__chips">
-    <span class="chip">${esc(row.car)}</span>
-    <span class="chip chip--mute">used ${num(row.uses)}×</span>
-  </p>
-</header>
+<article class="runpage">
+  <header class="runhead">
+    <h1 class="runpage__peak num">${compact(row.best)}<small> points to beat</small></h1>
+    <p class="runpage__where">${esc(map)}${row.car ? `, in the ${esc(carLabel(row.car))}` : ""}</p>
+    <div class="who">${avatar(driver && driver.pfp, shown, 44)}
+      <p>Set by <a href="/u/${encodeURIComponent(row.name)}">${esc(shown)}</a>${row.uses ? `<br><span class="hint">loaded ${num(row.uses)} time${Number(row.uses) === 1 ? "" : "s"}</span>` : ""}</p></div>
+  </header>
 
-<div class="card pacebox">
-  <p class="kicker">Code</p>
-  <p class="pacecode mono">${esc(code)}</p>
-  <p class="hint">In Outpace: <b>Pace</b> tab → <b>Follow a code</b> → paste it. The overlay then
-  races you against this line instead of your own best.</p>
-  <p><button class="btn" type="button" data-copy="${esc(code)}" data-copy-done="Copied">Copy code</button>
-    <button class="btn btn--ghost" type="button" data-copy="https://outpace.rip/p/${esc(code)}" data-copy-done="Copied">Copy link</button></p>
-</div>
+  <section class="pacebox" aria-labelledby="code-h">
+    <div><h2 id="code-h">Pace code</h2>
+    <p class="pacecode num">${esc(code)}</p></div>
+    <div><p>With your name linked, open Publishing in the overlay, paste this and press <b>${ui.follow}</b>. You then
+    race this line instead of your own best.</p>
+    <p class="pacebox__actions js-only"><button class="btn" type="button" data-copy="${esc(code)}" data-copy-done="Copied">Copy code</button>
+      <button class="btn btn--ghost" type="button" data-copy="${ORIGIN}/p/${esc(code)}" data-copy-done="Copied">Copy link</button></p></div>
+  </section>
 
-${curve(points)}
+  ${curvePlot(points, { label: "The line to beat, score against distance" }) || `<p class="hint">This pace has no curve points.</p>`}
+  <dl class="statgrid statgrid--3">
+    <div class="stat"><dt class="stat__label">Points per second</dt><dd class="stat__value num">${compact(row.time ? Math.round(row.best / row.time) : 0)}</dd></div>
+    <div class="stat"><dt class="stat__label">Distance</dt><dd class="stat__value num">${length ? esc(km(length)) : "unknown"}</dd></div>
+    <div class="stat"><dt class="stat__label">Time</dt><dd class="stat__value num">${esc(clock(row.time))}</dd></div>
+  </dl>
+</article>`;
 
-<div class="who">
-  ${avatar(profile && profile.pfp, row.name, 44)}
-  <p>Set by <a href="/u/${encodeURIComponent(row.name)}">@${esc(row.name)}</a></p>
-</div>
-${points.length ? "" : empty("This pace has no curve points.")}`;
-
-  return html(layout(`Pace ${code}`, body, { accent: profile ? profile.accent : 158, description: `A shared ${mapName(row.map)} pace on Outpace.` }));
+  return html(
+    layout(`Pace ${code}`, body, {
+      accent: driver ? driver.accent : 343,
+      path: `/p/${code}`,
+      description: `Race ${shown}'s ${map} line: ${compact(row.best)} points. Paste code ${code} into Outpace.`,
+    })
+  );
 }

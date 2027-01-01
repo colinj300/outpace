@@ -1,6 +1,6 @@
 import { layout, html, OVERLAY as ui } from "./_lib/html.js";
 
-const VERSION = "4.8";
+const VERSION = "4.9";
 
 export async function onRequestGet() {
   const body = `

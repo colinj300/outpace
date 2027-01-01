@@ -526,6 +526,8 @@ def board_checks(board, db):
     check("with its security headers", "script-src 'self'" in again.headers.get("content-security-policy", ""))
     other = call("GET", "/rankings?map=nohesi_110", headers=shared)
     check("another map is another page", "<h1>No Hesi 110" in other.text)
+    fresh = call("GET", "/rankings?map=nohesi_415").text
+    check("a best from the last day is marked, the rest are not", fresh.count("lbrow--fresh") == 1, fresh.count("lbrow--fresh"))
     check("private pages are never shared", "no-store" in call("GET", "/verify?c=x", headers=shared).headers.get("cache-control", ""))
     res = call("GET", "/assets/fonts/archivo.woff2")
     check("the display face is served from here", res.status == 200)

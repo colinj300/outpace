@@ -28,7 +28,7 @@ export async function onRequestGet({ env, params }) {
 <article class="runpage">
   <header class="runhead">
     <p class="crumbs"><a href="/feed">Published runs</a> ${when(run.ts, { time: true })}</p>
-    <h1 class="runpage__peak num">${num(run.peak)}<small> points</small></h1>
+    <h1 class="runpage__peak num"><span${plot ? " data-drive" : ""}>${num(run.peak)}</span><small> points</small></h1>
     <p class="runpage__where">${esc(car)} on ${esc(map)}</p>
     <p class="runpage__chips"><span class="chip chip--mute">${esc(run.session)}</span>
       ${Number(run.verified) ? verifiedBadge : ""}

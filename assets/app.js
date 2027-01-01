@@ -132,6 +132,54 @@
     area.addEventListener("pointerleave", () => probe.removeAttribute("data-show"));
   });
 
+  /* ----------------------------------------------- numbers that ride the line -- */
+
+  // The score climbs with its own curve: read how far the line has been drawn
+  // and show the score at that point. The true number is in the page already,
+  // so if this starts late or stops early nothing is lost.
+  $$("[data-drive]").forEach((out) => {
+    const live = $(".hud__live, .plot__live");
+    const line = live && $(".plot__line", live);
+    const anim = live && live.getAnimations && live.getAnimations()[0];
+    if (reduced || !line || !anim || Number(anim.currentTime) > 150) return;
+    const points = line.getAttribute("points").trim().split(" ").map((pair) => pair.split(",").map(Number));
+    const final = out.textContent;
+    const total = Number(final.replace(/\D/g, ""));
+    const end = points[points.length - 1][0];
+    const top = Math.max(...points.map((p) => 100 - p[1]));
+    if (!total || !end || !top) return;
+    const box = out.getBoundingClientRect(); // hold its place, wrapped or not
+    out.style.minWidth = `${box.width}px`;
+    out.style.height = `${box.height}px`;
+    if (box.height < 1.6 * parseFloat(getComputedStyle(out).fontSize)) out.style.whiteSpace = "nowrap";
+    let best = 0;
+    function step() {
+      const cut = /inset\(\S+ (-?[\d.]+)%/.exec(getComputedStyle(live).clipPath);
+      if (!cut || anim.playState !== "running" || Number(cut[1]) <= 0) {
+        out.textContent = final;
+        out.style.minWidth = out.style.height = out.style.whiteSpace = "";
+        return;
+      }
+      const reach = (1 - Number(cut[1]) / 100) * end;
+      for (const p of points) if (p[0] <= reach) best = Math.max(best, 100 - p[1]);
+      out.textContent = Math.round((best / top) * total).toLocaleString("en-GB");
+      requestAnimationFrame(step);
+    }
+    step();
+  });
+
+  /* ------------------------------------------------- a driver's picture moves -- */
+
+  // Picking a driver carries their picture over to the profile. One element may
+  // hold the name at a time, or the browser drops the whole transition.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest && event.target.closest(".lbrow__name, .leader li a");
+    const face = link && $(".avatar", link.closest("li"));
+    if (!face) return;
+    $$(".avatar").forEach((el) => (el.style.viewTransitionName = ""));
+    face.style.viewTransitionName = "driver";
+  });
+
   /* ---------------------------------------------------------- share a pace -- */
 
   $$("[data-pace-name], [data-pace-run]").forEach((button) => {

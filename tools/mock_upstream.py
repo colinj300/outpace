@@ -40,6 +40,8 @@ def make():
         for i, name in enumerate(order):
             score = int(123_971_055_824 * (0.965 ** i) / (1 + mi * 0.8)) + 5011
             when = f"2026-12-{rng.randint(1, 28):02d}T{rng.randint(0, 23):02d}:17:27.244602Z"
+            if mi == 1 and i == 2:  # one best set an hour ago
+                when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 3600))
             row = {
                 "avg_speed": rng.randint(120, 262), "camera_type": "First Person Camera",
                 "car_model": rng.choice(CARS), "cars_passed": rng.randint(60, 900),

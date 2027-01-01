@@ -687,13 +687,7 @@ a.section__action:hover { color: var(--accent); }
   .card, .combo, .runlist { box-shadow: none; border-color: #ddd; }
 }
 
-/* cross-document fade, Chromium only, ignored elsewhere */
-@view-transition { navigation: auto; }
 .brand { view-transition-name: brand; }
-::view-transition-old(root) { animation: vt-out 160ms var(--ease) both; }
-::view-transition-new(root) { animation: vt-in 280ms var(--ease) both; }
-@keyframes vt-out { to { opacity: 0; transform: scale(0.995); } }
-@keyframes vt-in { from { opacity: 0; transform: scale(1.005); } }
 
 /* primary buttons get a slow sheen on hover */
 .btn { position: relative; overflow: hidden; }
@@ -1009,6 +1003,23 @@ figure { margin: 0; }
 .hud__strip i[data-tone] { animation: hud-lit 160ms ease-out both; animation-delay: calc(var(--n) * 78ms + 90ms); }
 @keyframes hud-in { from { opacity: 0; } }
 @keyframes hud-lit { from { background: var(--surface-3); } }
+[data-drive] { display: inline-block; }
+/* street lights going over the windscreen while it drives */
+.hud { position: relative; overflow: hidden; }
+.hud::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 55%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--accent) 13%, transparent) 50%, transparent);
+  transform: translateX(-110%);
+  animation: lamp 500ms linear 3;
+}
+@keyframes lamp { from { transform: translateX(190%); } to { transform: translateX(-110%); } }
+
+/* a published run drives itself too, then marks its peak */
+.plot__live { animation: hud-drive 1200ms cubic-bezier(0.45, 0.05, 0.35, 1) both; }
+.plot__area .plot__dot, .plot__area .plot__tag { animation: hud-in 220ms ease-out 1100ms both; }
+.plot__dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ring 700ms ease-out 1180ms; }
+.hud__plot .plot__dot::after { animation-delay: 1460ms; }
+@keyframes ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(4); } }
 .hud__ref { fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
 .hud__now { stroke: var(--accent); stroke-opacity: 0.4; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .hud__ghost { position: absolute; width: 16px; height: 3px; margin: -1.5px 0 0 -8px; background: var(--tone); }
@@ -1027,7 +1038,15 @@ figure { margin: 0; }
 .ladderbox { margin-bottom: var(--s-6); }
 .ladderbox h2 { font-size: var(--t-3); letter-spacing: -0.01em; color: var(--ink-2); margin-bottom: var(--s-3); }
 .ladder { list-style: none; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; }
-.ladder li { display: grid; gap: 6px; padding: var(--s-3) var(--s-3) var(--s-1) 0; border-top: 3px solid var(--rank); }
+.ladder li { position: relative; display: grid; gap: 6px; padding: 15px var(--s-3) var(--s-1) 0; }
+.ladder li::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--rank); transform-origin: left; animation: draw-x 130ms linear both; }
+.ladder li:nth-child(2)::before { animation-delay: 70ms; }
+.ladder li:nth-child(3)::before { animation-delay: 140ms; }
+.ladder li:nth-child(4)::before { animation-delay: 210ms; }
+.ladder li:nth-child(5)::before { animation-delay: 280ms; }
+.ladder li:nth-child(6)::before { animation-delay: 350ms; }
+.ladder li:nth-child(n + 7)::before { animation-delay: 420ms; }
+@keyframes draw-x { from { transform: scaleX(0); } }
 .ladder b { font: 600 var(--t-2) / 1.2 var(--sans); color: color-mix(in srgb, var(--rank) 78%, var(--lift)); }
 .ladder .num { font-size: 18px; line-height: 1; color: var(--ink); }
 .ladder small { margin: 0; font-size: var(--t-2); font-weight: 500; color: var(--ink-3); }
@@ -1071,6 +1090,26 @@ figure { margin: 0; }
 .lbrow__bar { display: block; width: var(--w); height: 2px; margin: 8px 0 0 auto; background: var(--line-3); }
 .lbrow:first-child .lbrow__pos b { color: var(--accent); }
 .lbrow:first-child .lbrow__bar { background: var(--accent); }
+.lbrow__bar { transform-origin: right; animation: draw-x 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lbrow:nth-child(2) .lbrow__bar { animation-delay: 30ms; }
+.lbrow:nth-child(3) .lbrow__bar { animation-delay: 60ms; }
+.lbrow:nth-child(4) .lbrow__bar { animation-delay: 90ms; }
+.lbrow:nth-child(5) .lbrow__bar { animation-delay: 120ms; }
+.lbrow:nth-child(6) .lbrow__bar { animation-delay: 150ms; }
+.lbrow:nth-child(7) .lbrow__bar { animation-delay: 180ms; }
+.lbrow:nth-child(8) .lbrow__bar { animation-delay: 210ms; }
+.lbrow:nth-child(9) .lbrow__bar { animation-delay: 240ms; }
+.lbrow:nth-child(10) .lbrow__bar { animation-delay: 270ms; }
+.lbrow:nth-child(n + 11) .lbrow__bar { animation-delay: 300ms; }
+/* a best from the last day gets one pass of light, and says why */
+.lbrow__new { font-size: var(--t-2); line-height: 1.4; font-weight: 600; color: var(--accent); }
+.lbrow--fresh { overflow: hidden; }
+.lbrow--fresh::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-101%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 20%, transparent), transparent);
+  animation: pass 1100ms ease-in-out 500ms;
+}
+@keyframes pass { from { transform: translateX(-101%); } to { transform: translateX(101%); } }
 
 .pager { align-items: center; margin-top: var(--s-6); }
 .pager .btn { color: var(--ink-2); }
@@ -1126,6 +1165,9 @@ figure { margin: 0; }
 .share__row { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .share__out { font-size: var(--t-3); color: var(--ink-2); }
 .share__out:not(:empty) { margin-top: var(--s-3); }
+.share__out b, .share__out a { animation: hud-in 240ms ease-out both; }
+.share__out b { display: inline-block; animation: code-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes code-in { from { opacity: 0; transform: translateY(8px) scale(0.94); } }
 .share__out b { font-family: var(--mono); letter-spacing: 0.12em; color: var(--accent); }
 
 /* every map at once: one panel, three columns, one scale */
@@ -1166,6 +1208,14 @@ figure { margin: 0; }
 }
 .mapcard--best .scale i { background: var(--accent); }
 .scale s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg-2); }
+
+/* the bars fill once, one map after the other */
+.scale i { animation: fill 800ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.mapcard:nth-child(2) .scale i { animation-delay: 110ms; }
+.mapcard:nth-child(3) .scale i { animation-delay: 220ms; }
+@keyframes fill { from { transform: translateX(-100%); } }
+.driver .avatar { view-transition-name: driver; }
+::view-transition-group(driver) { animation-duration: 320ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* the front page's three short boards */
 .leaders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7); }
@@ -1343,7 +1393,9 @@ figure { margin: 0; }
   .feedline__score { order: 2; }
   .feedline__map { order: 3; }
   .ladder { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .ladder li { grid-template-columns: minmax(0, 1fr) 90px 84px; align-items: baseline; border-top: 0; border-left: 3px solid var(--rank); padding: 7px 0 7px var(--s-3); }
+  .ladder li { grid-template-columns: minmax(0, 1fr) 90px 84px; align-items: baseline; padding: 7px 0 7px 15px; }
+  .ladder li::before { inset: 0 auto 0 0; width: 3px; height: auto; transform-origin: top; animation-name: draw-y; }
+  @keyframes draw-y { from { transform: scaleY(0); } }
   .ladder .num { font-size: 15px; text-align: right; }
   .ladder small { text-align: right; }
   .pacebox { grid-template-columns: minmax(0, 1fr); }
@@ -1364,3 +1416,6 @@ figure { margin: 0; }
   .nav a { padding-inline: 8px; font-size: 13px; }
   .brand { letter-spacing: 0.1em; }
 }
+
+/* one line on the narrowest phones, whichever face has arrived */
+@media (max-width: 340px) { .runhead .runpage__peak { font-size: 32px; } }

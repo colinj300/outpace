@@ -20,7 +20,7 @@ function hud() {
   return `<figure class="hud">
   <div class="hud__head">
     <p><span class="hud__label">Against your best</span><b class="hud__delta num" data-tone="${tone(run.delta)}">${signed(run.delta)}</b></p>
-    <p><span class="hud__label">Score</span><b class="hud__score num">${num(run.score)}</b></p>
+    <p><span class="hud__label">Score</span><b class="hud__score num" data-drive>${num(run.score)}</b></p>
   </div>
   <div class="hud__plot">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img"

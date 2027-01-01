@@ -208,6 +208,13 @@ export function findForm({ value = "", label = "Find a driver", id = "find" } = 
 </form>`;
 }
 
+// A best set in the last day, and not a clock that runs ahead of ours.
+const DAY = 86_400_000;
+const isFresh = (ts) => {
+  const age = Date.now() - toDate(ts).getTime();
+  return age > -DAY / 24 && age < DAY;
+};
+
 export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
   const share = Math.max(2, Math.round((row.score / Math.max(1, top)) * 100));
   const partners = (row.team || teamMembers(row)).filter((m) => m.name && m.name !== row.name);
@@ -215,8 +222,9 @@ export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
     ? `<span class="lbrow__team">with ${partners.map((m) => `<a href="${driverHref(m.name)}">${esc(m.name)}</a>`).join(", ")}</span>`
     : "";
   const shown = place || row.position;
+  const fresh = isFresh(row.created);
   const drive = [row.distance ? `${num(row.distance)} km` : "", row.speed ? `${num(Math.round(row.speed))} km/h` : ""];
-  return `<li class="lbrow" style="--rank:${rankTone(row.rankName)}">
+  return `<li class="lbrow${fresh ? " lbrow--fresh" : ""}" style="--rank:${rankTone(row.rankName)}">
   <span class="lbrow__pos"><b>${num(shown)}</b>${
     row.position && row.position !== shown ? `<small>#${num(row.position)}</small>` : ""
   }</span>
@@ -225,7 +233,7 @@ export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
     <span class="lbrow__meta">
       <a class="lbrow__name" href="${driverHref(row.name)}" title="${esc(row.name)}">${esc(row.name)}</a>
       <span class="lbrow__car" title="${esc(carLabel(row.car))}">${esc([carLabel(row.car), showMap ? mapName(row.map) : ""].filter(Boolean).join(", "))}</span>
-      ${team}
+      ${fresh ? '<span class="lbrow__new">New best</span>' : ""}${team}
     </span>
   </div>
   <span class="lbrow__tier">${rankPill(row.rankName, row.tier)}</span>

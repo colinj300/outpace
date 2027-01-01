@@ -65,8 +65,8 @@ export function curvePlot(points, { height = 280, label = "Score against distanc
     xTicks,
     label: `${label}. Peak ${num(best.s)} at ${(best.d / 1000).toFixed(2)} kilometres.`,
     attrs: ` data-plot="${clean.map((p) => `${Math.round(p.d)}:${Math.round(p.s)}`).join(",")}" data-xmax="${Math.round(maxD)}" data-ymax="${Math.round(maxS)}"`,
-    svg: `<polygon class="plot__fill" points="0,100 ${line} ${f(x(clean[clean.length - 1].d))},100"/>
-      <polyline class="plot__line" points="${line}"/>`,
+    svg: `<g class="plot__live"><polygon class="plot__fill" points="0,100 ${line} ${f(x(clean[clean.length - 1].d))},100"/>
+      <polyline class="plot__line" points="${line}"/></g>`,
     over: `<span class="plot__dot" style="left:${f(px)}%;top:${f(y(best.s))}%"></span>
       <span class="plot__tag" style="left:${f(px)}%;top:${f(y(best.s))}%"${px > 50 ? ' data-side="left"' : ""}>${esc(compact(best.s))} peak</span>`,
   });

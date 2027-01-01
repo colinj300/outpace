@@ -47,7 +47,6 @@ export async function onRequestGet({ env, params }) {
 
   return html(
     layout(`Pace ${code}`, body, {
-      accent: driver ? driver.accent : 343,
       path: `/p/${code}`,
       description: `Race ${shown}'s ${map} line: ${compact(row.best)} points. Paste code ${code} into Outpace.`,
     })

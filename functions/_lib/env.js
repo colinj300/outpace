@@ -11,3 +11,6 @@ function pick(value, fallback) {
 
 export const leaderboardBase = (env) => pick(env && env.LB_BASE, "https://leaderboard-06nkmjf5r0.nohesi.gg");
 export const steamBase = (env) => pick(env && env.STEAM_BASE, "https://steamcommunity.com");
+
+// True only on a local test rig.
+export const underTest = (env) => LOOPBACK.test(String((env && env.LB_BASE) || ""));

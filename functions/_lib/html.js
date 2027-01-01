@@ -138,7 +138,7 @@ const NAV = [
   ["/start", "Get it", /^\/(start|verify)/],
 ];
 
-export function layout(title, body, { description = "", accent = 343, path = "", noindex = false } = {}) {
+export function layout(title, body, { description = "", path = "", noindex = false } = {}) {
   const full = title ? `${esc(title)} · Outpace` : "Outpace · live pace for No Hesi";
   const about = esc(description || DESCRIPTION);
   // exact page: "page"; somewhere inside the section: "true"
@@ -152,11 +152,11 @@ export function layout(title, body, { description = "", accent = 343, path = "",
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${full}</title>
 <meta name="description" content="${about}">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0c0b0e">
+<meta name="theme-color" content="#0e0e17">
 ${noindex || !url ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">\n<meta property="og:url" content="${url}">`}
 <meta property="og:site_name" content="Outpace">
 <meta property="og:type" content="website">
@@ -167,11 +167,12 @@ ${noindex || !url ? '<meta name="robots" content="noindex">' : `<link rel="canon
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A live score curve running ahead of a dashed reference line">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css?v=${STAMP}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <script src="/assets/app.js?v=${STAMP}" defer></script>
 </head>
-<body style="--hue:${Number.isFinite(Number(accent)) ? Number(accent) : 343}">
+<body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="/"${path === "/" ? ' aria-current="page"' : ""}><span class="brand__mark" aria-hidden="true"></span>Outpace</a>
@@ -222,8 +223,8 @@ export function scoreRow(row, { place = 0, top = 1, showMap = true } = {}) {
   <div class="lbrow__who">
     ${avatar(row.pfp, row.name, 36)}
     <span class="lbrow__meta">
-      <a class="lbrow__name" href="${driverHref(row.name)}">${esc(row.name)}</a>
-      <span class="lbrow__car">${esc([carLabel(row.car), showMap ? mapName(row.map) : ""].filter(Boolean).join(", "))}</span>
+      <a class="lbrow__name" href="${driverHref(row.name)}" title="${esc(row.name)}">${esc(row.name)}</a>
+      <span class="lbrow__car" title="${esc(carLabel(row.car))}">${esc([carLabel(row.car), showMap ? mapName(row.map) : ""].filter(Boolean).join(", "))}</span>
       ${team}
     </span>
   </div>
@@ -268,7 +269,7 @@ export function runRow(run, name, { owner = false } = {}) {
   return `<li class="posted">
   ${when(run.ts, { time: true, cls: "posted__when" })}
   <p class="posted__what"><a href="/r/${esc(run.id)}">${esc(carLabel(run.car))}</a> <span>${esc(mapName(run.track))}</span></p>
-  <p class="posted__who">${owner || !who ? "" : `<a href="${driverHref(who)}">${esc(who)}</a>`}${
+  <p class="posted__who">${owner || !who ? "" : `<a href="${driverHref(who)}" title="${esc(who)}">${esc(who)}</a>`}${
     held ? `<span class="flag flag--warn">${Number(run.hidden) > 0 ? "hidden" : "held for a check"}</span>` : ""
   }</p>
   <p class="posted__tags">${[run.session, ...list].filter(Boolean).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</p>
@@ -353,8 +354,8 @@ export function verifyPage({
   });
 }
 
-export function html(body, status = 200) {
-  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+export function html(body, status = 200, headers = {}) {
+  return new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8", ...headers } });
 }
 
 export function redirect(location) {

@@ -83,6 +83,7 @@ ${pager}`;
       noindex: !rows.length,
       description: `The No Hesi ${mapName(map)} leaderboard: best scores, ranks and the score each rank needs.`,
     }),
-    down ? 503 : 200
+    down ? 503 : 200,
+    rows.filling ? { "cache-control": "no-store" } : {}
   );
 }

@@ -514,6 +514,22 @@ def board_checks(board, db):
     text = call("GET", f"/u/{truth[0][1]}").text
     check("the record holder is told so", "Map record" in text)
 
+    print("page cache")
+    shared = {"x-test-cache": "1"}
+    first = call("GET", "/", headers=shared)
+    time.sleep(0.5)
+    ctl(delay=0)
+    before = ctl()["hits"]
+    rows(db, "DELETE FROM lb_cache")
+    again = call("GET", "/?utm=junk", headers=shared)
+    check("a page is built once for everyone", again.text == first.text and ctl()["hits"] == before, ctl()["hits"] - before)
+    check("with its security headers", "script-src 'self'" in again.headers.get("content-security-policy", ""))
+    other = call("GET", "/rankings?map=nohesi_110", headers=shared)
+    check("another map is another page", "<h1>No Hesi 110" in other.text)
+    check("private pages are never shared", "no-store" in call("GET", "/verify?c=x", headers=shared).headers.get("cache-control", ""))
+    res = call("GET", "/assets/fonts/archivo.woff2")
+    check("the display face is served from here", res.status == 200)
+
     print("score history")
     for score in (190_000_000_000, 191_000_000_000):
         ctl(best=f"disko35:{MAP}:{score}")

@@ -100,3 +100,10 @@ night, encrypted, once `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
 `--rig` starts stand-ins for the leaderboard and Steam, upgrades a 4.7 database
 and tests the site on it. `LB_BASE` and `STEAM_BASE` point the site at stand-ins
 and are ignored unless they are loopback addresses.
+
+## Page cache
+
+Public pages are the same for everyone, so `_middleware.js` keeps each one in
+Cloudflare's edge cache for 30 seconds per location. The key holds the asset
+stamp, so a deploy is never served old pages. Error pages, `/verify`, the API and
+a rankings page that is still filling in are never kept.

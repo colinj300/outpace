@@ -206,7 +206,6 @@ ${
 
   return html(
     layout(display, body, {
-      accent: local ? local.accent : 343,
       path: `/u/${encodeURIComponent(name)}`,
       noindex: !listed,
       description: lead

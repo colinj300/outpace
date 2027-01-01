@@ -398,7 +398,7 @@ export function rankTone(rankName) {
     sanctioned: "#a855f7",
     ghost: "#38bdf8",
     licensed: "#22d3ee",
-    marked: "#f59e0b",
+    marked: "#fb7a3c",
     noticed: "#94a3b8",
     listed: "#64748b",
   };

@@ -1,5 +1,7 @@
 import { setStamp, errorPage } from "./_lib/html.js";
 import { STAMP } from "./_lib/stamp.js";
+import { underTest } from "./_lib/env.js";
+import { later } from "./_lib/nohesi.js";
 
 // script-src 'self' also keeps out the beacon Cloudflare likes to inject.
 const CSP = [
@@ -22,6 +24,20 @@ const SECURITY = {
   "strict-transport-security": "max-age=31536000",
 };
 
+// Public pages look the same to everyone, so one build of each serves a whole
+// location for half a minute. A deploy changes the stamp and so the key.
+const SHARED = /^\/(|rankings|feed|start|u\/[^/]+|r\/[^/]+|p\/[^/]+)$/;
+
+function cacheKey(request, env) {
+  const url = new URL(request.url);
+  if (request.method !== "GET" || !SHARED.test(url.pathname)) return null;
+  if (underTest(env) && !request.headers.get("x-test-cache")) return null;
+  // only what a page reads, so made-up queries cannot fill the cache
+  const query = new URLSearchParams();
+  if (url.pathname === "/rankings") for (const k of ["map", "page"]) if (url.searchParams.get(k)) query.set(k, url.searchParams.get(k).slice(0, 40));
+  return new Request(`${url.origin}${url.pathname}?${query}&v=${STAMP}`);
+}
+
 // Static files that bypass functions get the same set from static/_headers.
 export async function onRequest(context) {
   const { request } = context;
@@ -29,6 +45,12 @@ export async function onRequest(context) {
   const api = path.startsWith("/api/");
   setStamp(STAMP);
   context.data.path = path;
+
+  const key = cacheKey(request, context.env);
+  if (key) {
+    const held = await caches.default.match(key).catch(() => null);
+    if (held) return held;
+  }
 
   let response;
   try {
@@ -63,7 +85,11 @@ export async function onRequest(context) {
     out.headers.set("cache-control", "no-store");
   } else if (isPage) {
     // short, so a page opened twice is instant; a reload always asks again
-    out.headers.set("cache-control", "public, max-age=30");
+    // a page that is still filling in says no-store itself
+    if (!/no-store/.test(out.headers.get("cache-control") || "")) {
+      out.headers.set("cache-control", "public, max-age=30");
+      if (key && out.status === 200) later(caches.default.put(key, out.clone()));
+    }
   }
   return out;
 }

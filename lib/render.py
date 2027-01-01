@@ -287,6 +287,7 @@ def layout(profile, title, body, *, page_id="", description="", auto_note="", og
 {og}
 <link rel="preload" href="assets/style.css" as="style">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/demo.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="assets/app.js" defer></script>
 </head>
@@ -330,6 +331,7 @@ def site_page(title, body, *, noindex=True) -> str:
 {robots}<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#080b0f">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/assets/demo.css">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 </head>
 <body style="--hue:343">

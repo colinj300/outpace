@@ -13,7 +13,7 @@ function hud() {
   const tone = (d) => (d >= 0 ? "good" : "bad");
   const strip = Array.from({ length: run.total }, (_, i) => {
     const split = run.splits[i];
-    return `<i${split ? ` data-tone="${tone(split.delta)}"` : ""}></i>`;
+    return `<i${split ? ` data-tone="${tone(split.delta)}" style="--n:${i}"` : ""}></i>`;
   }).join("");
   const [hx, hy] = run.head;
   const [, gy] = run.ghost;
@@ -28,8 +28,8 @@ function hud() {
       <line class="plot__grid" x1="0" x2="100" y1="25" y2="25"/><line class="plot__grid" x1="0" x2="100" y1="50" y2="50"/>
       <line class="plot__grid" x1="0" x2="100" y1="75" y2="75"/>
       <polyline class="hud__ref" points="${run.ref}"/>
-      <polygon class="plot__fill" points="0,100 ${run.live} ${hx.toFixed(2)},100"/>
-      <polyline class="plot__line" points="${run.live}"/>
+      <g class="hud__live"><polygon class="plot__fill" points="0,100 ${run.live} ${hx.toFixed(2)},100"/>
+      <polyline class="plot__line" points="${run.live}"/></g>
       <line class="hud__now" x1="${hx.toFixed(2)}" x2="${hx.toFixed(2)}" y1="0" y2="100"/>
     </svg>
     <span class="hud__ghost" data-tone="${tone(run.delta)}" style="left:${hx.toFixed(2)}%;top:${gy.toFixed(2)}%"></span>
@@ -51,7 +51,7 @@ const leaders = (id, label, rows) => `<section class="leader" aria-labelledby="l
   <ol>${rows
     .map(
       (r, i) => `<li><span class="leader__place num">${i + 1}</span>${avatar(r.pfp, r.name, 28)}
-      <a href="/u/${encodeURIComponent(r.name)}">${esc(r.name)}</a><b class="num">${compact(r.score)}</b></li>`
+      <a href="/u/${encodeURIComponent(r.name)}" title="${esc(r.name)}">${esc(r.name)}</a><b class="num">${compact(r.score)}</b></li>`
     )
     .join("")}</ol>
 </section>`;

@@ -57,7 +57,6 @@ export async function onRequestGet({ env, params }) {
 
   return html(
     layout(`${num(run.peak)} in the ${car}`, body, {
-      accent: driver ? driver.accent : 343,
       path: `/r/${encodeURIComponent(run.id)}`,
       noindex: held,
       description: `${num(run.peak)} points on ${map} by ${shown}, ${km(run.dist)} in ${clock(run.time)}.`,
